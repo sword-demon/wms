@@ -73,6 +73,8 @@ class UserController extends Controller
             return $user;
         });
 
+        $this->audit($request, 'user.create', $user, $data);
+
         return ApiResponse::success(
             ['user' => UserResource::make($user->load(['role.permissions', 'warehouses']))->resolve($request)],
             '用户已创建',
@@ -102,6 +104,8 @@ class UserController extends Controller
             $user->warehouses()->sync($data['warehouse_ids']);
         });
 
+        $this->audit($request, 'user.update', $user, $data);
+
         return ApiResponse::success(
             ['user' => UserResource::make($user->load(['role.permissions', 'warehouses']))->resolve($request)],
             '用户已更新',
@@ -122,6 +126,8 @@ class UserController extends Controller
             $user->tokens()->delete();
         });
 
+        $this->audit($request, 'user.disable', $user);
+
         return ApiResponse::success(
             ['user' => UserResource::make($user->load(['role.permissions', 'warehouses']))->resolve($request)],
             '用户已停用，令牌已全部撤销',
@@ -138,6 +144,8 @@ class UserController extends Controller
             $user->update(['password' => $data['password']]);
             $user->tokens()->delete();
         });
+
+        $this->audit($request, 'user.reset_password', $user);
 
         return ApiResponse::success(message: '密码已重置，该用户的令牌已全部撤销');
     }

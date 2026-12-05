@@ -28,14 +28,19 @@ import { OpeningImportPage } from '../pages/stock/OpeningImportPage';
 import { ReportBalancePage } from '../pages/stock/ReportBalancePage';
 import { ReportInboundPage } from '../pages/stock/ReportInboundPage';
 import { ReportOutboundPage } from '../pages/stock/ReportOutboundPage';
+import { ReportStocktakePage } from '../pages/stock/ReportStocktakePage';
 import { StockBalancePage } from '../pages/stock/StockBalancePage';
 import { StockLedgerPage } from '../pages/stock/StockLedgerPage';
 import { TransferDetailPage } from '../pages/stock/TransferDetailPage';
 import { TransferFormPage } from '../pages/stock/TransferFormPage';
 import { TransferListPage } from '../pages/stock/TransferListPage';
 
+import { StocktakeDetailPage } from '../pages/stocktake/StocktakeDetailPage';
+import { StocktakeFormPage } from '../pages/stocktake/StocktakeFormPage';
 import { StocktakePage } from '../pages/stocktake/StocktakePage';
 
+import { AuditLogPage } from '../pages/system/AuditLogPage';
+import { ParamPage } from '../pages/system/ParamPage';
 import { RolePage } from '../pages/system/RolePage';
 import { UserPage } from '../pages/system/UserPage';
 
@@ -219,12 +224,27 @@ export const router = createBrowserRouter([
                 element: <ReportOutboundPage />,
                 handle: { title: '出库报表' } satisfies RouteHandle,
             },
+            {
+                path: 'stock/reports/stocktake',
+                element: <ReportStocktakePage />,
+                handle: { title: '盘点报表' } satisfies RouteHandle,
+            },
 
             // 盘点管理（第二阶段）
             {
                 path: 'stocktake',
                 element: <StocktakePage />,
                 handle: { title: '盘点单' } satisfies RouteHandle,
+            },
+            {
+                path: 'stocktake/new',
+                element: <StocktakeFormPage />,
+                handle: { title: '新建盘点单' } satisfies RouteHandle,
+            },
+            {
+                path: 'stocktake/:id',
+                element: <StocktakeDetailPage />,
+                handle: { title: '盘点单详情' } satisfies RouteHandle,
             },
 
             // 系统管理
@@ -237,6 +257,16 @@ export const router = createBrowserRouter([
                 path: 'system/roles',
                 element: <RolePage />,
                 handle: { title: '角色管理' } satisfies RouteHandle,
+            },
+            {
+                path: 'system/audit-logs',
+                element: <AuditLogPage />,
+                handle: { title: '审计日志' } satisfies RouteHandle,
+            },
+            {
+                path: 'system/params',
+                element: <ParamPage />,
+                handle: { title: '系统参数' } satisfies RouteHandle,
             },
         ],
     },

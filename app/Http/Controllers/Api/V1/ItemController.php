@@ -9,6 +9,7 @@ use App\Http\Resources\ItemResource;
 use App\Models\Item;
 use App\Models\ItemCategory;
 use App\Support\ApiResponse;
+use App\Support\SystemParams;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -59,6 +60,8 @@ class ItemController extends Controller
 
         $item = Item::query()->create($data);
 
+        $this->audit($request, 'item.create', $item, $data);
+
         return ApiResponse::success(
             ['item' => ItemResource::make($item->load('category'))->resolve($request)],
             '商品已创建',
@@ -79,6 +82,8 @@ class ItemController extends Controller
 
         $item->update($data);
 
+        $this->audit($request, 'item.update', $item, $data);
+
         return ApiResponse::success(
             ['item' => ItemResource::make($item->load('category'))->resolve($request)],
             '商品已更新',
@@ -88,6 +93,8 @@ class ItemController extends Controller
     public function disable(Request $request, Item $item): JsonResponse
     {
         $item->update(['is_active' => false]);
+
+        $this->audit($request, 'item.disable', $item);
 
         return ApiResponse::success(
             ['item' => ItemResource::make($item->load('category'))->resolve($request)],
@@ -101,7 +108,7 @@ class ItemController extends Controller
     public function import(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'rows' => ['required', 'array', 'min:1', 'max:1000'],
+            'rows' => ['required', 'array', 'min:1', 'max:'.SystemParams::get(SystemParams::IMPORT_MAX_ROWS)],
             'rows.*.sku' => ['required', 'string', 'max:50'],
             'rows.*.name' => ['required', 'string', 'max:150'],
             'rows.*.category_name' => ['nullable', 'string', 'max:100'],
@@ -172,6 +179,11 @@ class ItemController extends Controller
                 Item::query()->create($row);
             }
         });
+
+        $this->audit($request, 'item.import', null, [
+            'created' => count($toCreate),
+            'skipped' => count($skipped),
+        ]);
 
         return ApiResponse::success([
             'created' => count($toCreate),

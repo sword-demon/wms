@@ -34,6 +34,9 @@ export type DocumentType = 'inbound' | 'outbound' | 'move' | 'transfer' | 'stock
 
 export type DocumentStatus = 'draft' | 'counting' | 'approved' | 'voided';
 
+/** 盘点范围：决定创建盘点单时快照抓取哪些库存余额。 */
+export type StocktakeScopeType = 'warehouse' | 'zone' | 'location' | 'item' | 'moved';
+
 export type PartnerType = 'supplier' | 'customer' | 'department' | 'other';
 
 export interface Role {
@@ -169,6 +172,8 @@ export interface DashboardStat {
 export interface DashboardSummary {
     user: User;
     stats: DashboardStat[];
+    /** 效期预警提前天数（批次到期日在今天加该天数之内算临期）。 */
+    expiry_warning_days: number;
 }
 
 /**
@@ -220,6 +225,17 @@ export interface Document {
     partner_id: number | null;
     source_document_id: number | null;
     is_opening: boolean;
+    /** 盘点单：是否盲盘（录入时不显示快照数量）。 */
+    is_blind: boolean;
+    /** 盘点单：盘点范围类型，非盘点单为 null。 */
+    scope_type: StocktakeScopeType | null;
+    /** 盘点单：盘点范围的中文名。 */
+    scope_type_label: string | null;
+    /** 盘点单：范围载荷（如 { zone_ids: [1,2] }）。 */
+    scope_payload: Record<string, unknown> | null;
+    /** 盘点单：动碰盘点的起止时间。 */
+    moved_from: string | null;
+    moved_to: string | null;
     remark: string | null;
     approved_at: string | null;
     voided_at: string | null;
@@ -335,6 +351,58 @@ export interface ReportMovementRow {
     item_name: string;
     lot_no: string;
     quantity: string;
+}
+
+/**
+ * 盘点报表行（GET /reports/stocktake）。
+ */
+export interface ReportStocktakeRow {
+    document_id: number;
+    doc_no: string;
+    status: DocumentStatus;
+    status_label: string;
+    warehouse_id: number;
+    warehouse_code: string;
+    warehouse_name: string;
+    location_code: string;
+    item_id: number;
+    item_sku: string;
+    item_name: string;
+    lot_no: string;
+    snapshot_quantity: string | null;
+    counted_quantity: string | null;
+    difference: string | null;
+    created_at: string | null;
+    approved_at: string | null;
+}
+
+/**
+ * 审计日志行（GET /audit-logs）。
+ */
+export interface AuditLogRow {
+    id: number;
+    user: { id: number; name: string; email: string } | null;
+    action: string;
+    action_label: string;
+    target_type: string | null;
+    target_id: number | null;
+    payload: Record<string, unknown> | null;
+    ip: string | null;
+    created_at: string;
+}
+
+/**
+ * 系统参数（GET /params）。
+ */
+export interface SystemParamRow {
+    key: string;
+    label: string;
+    description: string;
+    type: 'int' | 'bool';
+    value: number | boolean;
+    default: number | boolean;
+    min: number | null;
+    max: number | null;
 }
 
 /**

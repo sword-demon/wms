@@ -161,6 +161,11 @@ const menuGroups: MenuEntry[] = [
                         label: '出库报表',
                         permission: permission(PERMISSION_PREFIX.reportOutbound, 'view'),
                     },
+                    {
+                        key: '/stock/reports/stocktake',
+                        label: '盘点报表',
+                        permission: permission(PERMISSION_PREFIX.reportStocktake, 'view'),
+                    },
                 ],
             },
         ],
@@ -191,6 +196,16 @@ const menuGroups: MenuEntry[] = [
                 key: '/system/roles',
                 label: '角色管理',
                 permission: permission(PERMISSION_PREFIX.role, 'view'),
+            },
+            {
+                key: '/system/audit-logs',
+                label: '审计日志',
+                permission: permission(PERMISSION_PREFIX.audit, 'view'),
+            },
+            {
+                key: '/system/params',
+                label: '系统参数',
+                permission: permission(PERMISSION_PREFIX.param, 'manage'),
             },
         ],
     },

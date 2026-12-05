@@ -113,6 +113,11 @@ class DocumentController extends Controller
 
         $document = $service->create($user, $data);
 
+        $this->audit($request, 'document.'.$document->doc_type->value.'.create', $document, [
+            'doc_no' => $document->doc_no,
+            'lines' => $document->lines->count(),
+        ]);
+
         return ApiResponse::success(
             ['document' => $this->resource($document, $request)],
             '单据已创建',
@@ -139,6 +144,11 @@ class DocumentController extends Controller
 
         $updated = $service->update($user, $document, $request->validated());
 
+        $this->audit($request, 'document.'.$document->doc_type->value.'.update', $document, [
+            'doc_no' => $document->doc_no,
+            'lines' => $updated->lines->count(),
+        ]);
+
         return ApiResponse::success(
             ['document' => $this->resource($updated, $request)],
             '单据已更新',
@@ -154,6 +164,10 @@ class DocumentController extends Controller
 
         $approved = $service->approve($user, $document);
 
+        $this->audit($request, 'document.'.$document->doc_type->value.'.approve', $document, [
+            'doc_no' => $document->doc_no,
+        ]);
+
         return ApiResponse::success(
             ['document' => $this->resource($approved, $request)],
             '单据已审核',
@@ -168,6 +182,10 @@ class DocumentController extends Controller
         $this->assertWarehouseAccess($user, $document);
 
         $voided = $service->void($user, $document);
+
+        $this->audit($request, 'document.'.$document->doc_type->value.'.void', $document, [
+            'doc_no' => $document->doc_no,
+        ]);
 
         return ApiResponse::success(
             ['document' => $this->resource($voided, $request)],

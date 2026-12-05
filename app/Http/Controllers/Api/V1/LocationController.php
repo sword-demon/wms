@@ -10,6 +10,7 @@ use App\Models\Location;
 use App\Models\Warehouse;
 use App\Models\Zone;
 use App\Support\ApiResponse;
+use App\Support\SystemParams;
 use App\Support\WarehouseAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -67,6 +68,8 @@ class LocationController extends Controller
 
         $location = Location::query()->create($data);
 
+        $this->audit($request, 'location.create', $location, $data);
+
         return ApiResponse::success(
             ['location' => LocationResource::make($location->load(['warehouse', 'zone']))->resolve($request)],
             '库位已创建',
@@ -90,6 +93,8 @@ class LocationController extends Controller
 
         $location->update($data);
 
+        $this->audit($request, 'location.update', $location, $data);
+
         return ApiResponse::success(
             ['location' => LocationResource::make($location->load(['warehouse', 'zone']))->resolve($request)],
             '库位已更新',
@@ -101,6 +106,8 @@ class LocationController extends Controller
         WarehouseAccess::assert($this->user($request), $location->warehouse_id);
 
         $location->update(['is_active' => false]);
+
+        $this->audit($request, 'location.disable', $location);
 
         return ApiResponse::success(
             ['location' => LocationResource::make($location->load(['warehouse', 'zone']))->resolve($request)],
@@ -114,7 +121,7 @@ class LocationController extends Controller
     public function import(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'rows' => ['required', 'array', 'min:1', 'max:1000'],
+            'rows' => ['required', 'array', 'min:1', 'max:'.SystemParams::get(SystemParams::IMPORT_MAX_ROWS)],
             'rows.*.warehouse_code' => ['required', 'string', 'max:50'],
             'rows.*.zone_code' => ['nullable', 'string', 'max:50'],
             'rows.*.code' => ['required', 'string', 'max:50'],
@@ -190,6 +197,11 @@ class LocationController extends Controller
                 Location::query()->create($row);
             }
         });
+
+        $this->audit($request, 'location.import', null, [
+            'created' => count($toCreate),
+            'skipped' => count($skipped),
+        ]);
 
         return ApiResponse::success([
             'created' => count($toCreate),

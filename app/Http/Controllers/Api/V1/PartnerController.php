@@ -52,6 +52,8 @@ class PartnerController extends Controller
 
         $partner = Partner::query()->create($data);
 
+        $this->audit($request, 'partner.create', $partner, $data);
+
         return ApiResponse::success(
             ['partner' => PartnerResource::make($partner)->resolve($request)],
             '往来单位已创建',
@@ -70,6 +72,8 @@ class PartnerController extends Controller
 
         $partner->update($data);
 
+        $this->audit($request, 'partner.update', $partner, $data);
+
         return ApiResponse::success(
             ['partner' => PartnerResource::make($partner)->resolve($request)],
             '往来单位已更新',
@@ -79,6 +83,8 @@ class PartnerController extends Controller
     public function disable(Request $request, Partner $partner): JsonResponse
     {
         $partner->update(['is_active' => false]);
+
+        $this->audit($request, 'partner.disable', $partner);
 
         return ApiResponse::success(
             ['partner' => PartnerResource::make($partner)->resolve($request)],

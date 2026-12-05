@@ -22,6 +22,11 @@ class OpeningImportController extends Controller
     {
         $documents = $service->import($this->user($request), $request->validated('rows'));
 
+        $this->audit($request, 'opening.import', null, [
+            'rows' => count($request->validated('rows')),
+            'documents' => array_map(fn (Document $document): string => $document->doc_no, $documents),
+        ]);
+
         return ApiResponse::success([
             'documents' => array_map(
                 fn (Document $document): array => DocumentResource::make(

@@ -64,9 +64,16 @@ class DatabaseSeeder extends Seeder
             'stock.transfer.create',
             'stock.transfer.approve',
             'stock.transfer.void',
+            'stock.opening.import',
+            'stocktake.order.view',
+            'stocktake.order.create',
+            'stocktake.order.update',
+            'stocktake.order.approve',
+            'stocktake.order.void',
             'report.balance.view',
             'report.inbound.view',
             'report.outbound.view',
+            'report.stocktake.view',
         ]);
 
         $admin = User::query()->updateOrCreate(

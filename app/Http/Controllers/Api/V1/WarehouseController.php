@@ -48,6 +48,8 @@ class WarehouseController extends Controller
 
         $warehouse = Warehouse::query()->create($data);
 
+        $this->audit($request, 'warehouse.create', $warehouse, $data);
+
         return ApiResponse::success(
             ['warehouse' => WarehouseResource::make($warehouse)->resolve($request)],
             '仓库已创建',
@@ -64,6 +66,8 @@ class WarehouseController extends Controller
 
         $warehouse->update($data);
 
+        $this->audit($request, 'warehouse.update', $warehouse, $data);
+
         return ApiResponse::success(
             ['warehouse' => WarehouseResource::make($warehouse)->resolve($request)],
             '仓库已更新',
@@ -73,6 +77,8 @@ class WarehouseController extends Controller
     public function disable(Request $request, Warehouse $warehouse): JsonResponse
     {
         $warehouse->update(['is_active' => false]);
+
+        $this->audit($request, 'warehouse.disable', $warehouse);
 
         return ApiResponse::success(
             ['warehouse' => WarehouseResource::make($warehouse)->resolve($request)],

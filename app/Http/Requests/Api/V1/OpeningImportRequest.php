@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Support\SystemParams;
 use Illuminate\Foundation\Http\FormRequest;
 
 class OpeningImportRequest extends FormRequest
@@ -12,7 +13,7 @@ class OpeningImportRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'rows' => ['required', 'array', 'min:1', 'max:2000'],
+            'rows' => ['required', 'array', 'min:1', 'max:'.SystemParams::get(SystemParams::IMPORT_MAX_ROWS)],
             'rows.*.warehouse_code' => ['required', 'string', 'max:50'],
             'rows.*.location_code' => ['required', 'string', 'max:50'],
             'rows.*.item_sku' => ['required', 'string', 'max:50'],

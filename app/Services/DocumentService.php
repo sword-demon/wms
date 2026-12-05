@@ -71,6 +71,10 @@ class DocumentService
      */
     public function update(User $actor, Document $document, array $data): Document
     {
+        if ($document->doc_type === DocumentType::Stocktake) {
+            throw new BusinessRuleException('盘点单的范围不能修改，实盘数量请通过录入接口保存');
+        }
+
         if (! $document->isEditable()) {
             throw new BusinessRuleException('只有草稿状态的单据可以修改');
         }
@@ -133,7 +137,7 @@ class DocumentService
                 DocumentType::Outbound => $this->applyOutbound($locked, $lines, $actor),
                 DocumentType::Move => $this->applyMove($locked, $lines, $actor),
                 DocumentType::Transfer => $this->generateTransferDocuments($locked, $lines, $actor),
-                DocumentType::Stocktake => throw new BusinessRuleException('盘点单审核将在第二阶段提供'),
+                DocumentType::Stocktake => throw new BusinessRuleException('盘点单请通过盘点审核接口审核'),
             };
 
             $locked->update([

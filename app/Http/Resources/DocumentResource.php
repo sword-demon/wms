@@ -2,6 +2,8 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\DocumentStatus;
+use App\Enums\DocumentType;
 use App\Models\Document;
 use App\Models\DocumentLine;
 use Illuminate\Http\Request;
@@ -31,6 +33,12 @@ class DocumentResource extends JsonResource
             'partner_id' => $this->partner_id,
             'source_document_id' => $this->source_document_id,
             'is_opening' => $this->is_opening,
+            'is_blind' => $this->is_blind,
+            'scope_type' => $this->scope_type?->value,
+            'scope_type_label' => $this->scope_type?->label(),
+            'scope_payload' => $this->scope_payload,
+            'moved_from' => $this->moved_from?->toIso8601String(),
+            'moved_to' => $this->moved_to?->toIso8601String(),
             'remark' => $this->remark,
             'approved_at' => $this->approved_at?->toIso8601String(),
             'voided_at' => $this->voided_at?->toIso8601String(),
@@ -83,9 +91,27 @@ class DocumentResource extends JsonResource
             'lines' => $this->whenLoaded(
                 'lines',
                 fn (): array => $this->lines
-                    ->map(fn (DocumentLine $line): array => DocumentLineResource::make($line)->resolve($request))
+                    ->map(function (DocumentLine $line) use ($request): array {
+                        $payload = DocumentLineResource::make($line)->resolve($request);
+
+                        if ($this->hidesSnapshot()) {
+                            $payload['snapshot_quantity'] = null;
+                        }
+
+                        return $payload;
+                    })
                     ->all(),
             ),
         ];
+    }
+
+    /**
+     * 盲盘单在审核前不返回快照数量，避免录入人员绕过页面从接口拿到系统数量。
+     */
+    private function hidesSnapshot(): bool
+    {
+        return $this->is_blind
+            && $this->doc_type === DocumentType::Stocktake
+            && $this->status !== DocumentStatus::Approved;
     }
 }

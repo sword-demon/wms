@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\UpdatePasswordRequest;
 use App\Http\Requests\Api\V1\UpdateProfileRequest;
 use App\Http\Resources\UserResource;
+use App\Services\AuditLogger;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Hash;
@@ -26,6 +27,8 @@ class ProfileController extends Controller
 
         $user->fill($validated)->save();
 
+        app(AuditLogger::class)->recordForRequest($request, 'profile.update', $user, $validated);
+
         return ApiResponse::success([
             'user' => UserResource::make($user->refresh())->resolve($request),
         ], '个人资料已更新');
@@ -44,6 +47,8 @@ class ProfileController extends Controller
         $currentTokenId = $user->currentAccessToken()->id;
 
         $user->tokens()->where('id', '!=', $currentTokenId)->delete();
+
+        app(AuditLogger::class)->recordForRequest($request, 'profile.password', $user);
 
         return ApiResponse::success(message: '密码已修改，其他设备已下线');
     }

@@ -14,6 +14,7 @@ use App\Models\StockTransaction;
 use App\Models\Warehouse;
 use App\Support\ApiResponse;
 use App\Support\DocumentPermissions;
+use App\Support\SystemParams;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -56,6 +57,17 @@ class DashboardController extends Controller
             ->whereDate('created_at', today())
             ->count();
 
+        // 临期批次：到期日在"今天 + 效期预警提前天数"之内且仍有库存。
+        $warningDays = (int) SystemParams::get(SystemParams::EXPIRY_WARNING_DAYS);
+
+        $expiringLots = StockBalance::query()
+            ->when($allowed !== null, fn ($query) => $query->whereIn('warehouse_id', $allowed))
+            ->where('quantity', '>', 0)
+            ->whereHas('lot', fn ($query) => $query
+                ->whereNotNull('expiry_date')
+                ->whereDate('expiry_date', '<=', today()->addDays($warningDays)))
+            ->count();
+
         return ApiResponse::success([
             'user' => UserResource::make($user->load(['role.permissions', 'warehouses']))->resolve($request),
             'stats' => [
@@ -64,7 +76,9 @@ class DashboardController extends Controller
                 ['key' => 'stock_rows', 'label' => '有库存批次行', 'value' => $stockRows],
                 ['key' => 'draft_documents', 'label' => '待审核单据', 'value' => $draftDocuments],
                 ['key' => 'today_movements', 'label' => '今日库存变动', 'value' => $todayMovements],
+                ['key' => 'expiring_lots', 'label' => "{$warningDays} 天内临期批次", 'value' => $expiringLots],
             ],
+            'expiry_warning_days' => $warningDays,
         ]);
     }
 }

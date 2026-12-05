@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AuditLogController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DashboardController;
 use App\Http\Controllers\Api\V1\DocumentController;
@@ -9,12 +10,14 @@ use App\Http\Controllers\Api\V1\ItemController;
 use App\Http\Controllers\Api\V1\LocationController;
 use App\Http\Controllers\Api\V1\OpeningImportController;
 use App\Http\Controllers\Api\V1\OutboundSuggestionController;
+use App\Http\Controllers\Api\V1\ParamController;
 use App\Http\Controllers\Api\V1\PartnerController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\RoleController;
 use App\Http\Controllers\Api\V1\StockBalanceController;
 use App\Http\Controllers\Api\V1\StockLedgerController;
+use App\Http\Controllers\Api\V1\StocktakeController;
 use App\Http\Controllers\Api\V1\TokenController;
 use App\Http\Controllers\Api\V1\TransferController;
 use App\Http\Controllers\Api\V1\UserController;
@@ -107,6 +110,11 @@ Route::prefix('v1')->group(function (): void {
         Route::post('transfers/{document}/approve', [TransferController::class, 'approve']);
         Route::post('transfers/{document}/void', [TransferController::class, 'void']);
 
+        // 盘点：范围在创建时确定，之后只能录入实盘数量与审核
+        Route::post('stocktakes', [StocktakeController::class, 'store'])->middleware('permission:stocktake.order.create');
+        Route::put('stocktakes/{document}/counts', [StocktakeController::class, 'counts'])->middleware('permission:stocktake.order.update');
+        Route::post('stocktakes/{document}/approve', [StocktakeController::class, 'approve'])->middleware('permission:stocktake.order.approve');
+
         // 报表
         Route::get('reports/balance', [ReportController::class, 'balance'])->middleware('permission:report.balance.view');
         Route::get('reports/inbound', [ReportController::class, 'inbound'])->middleware('permission:report.inbound.view');
@@ -124,5 +132,11 @@ Route::prefix('v1')->group(function (): void {
         Route::post('roles', [RoleController::class, 'store'])->middleware('permission:system.role.create');
         Route::put('roles/{role}', [RoleController::class, 'update'])->middleware('permission:system.role.update');
         Route::get('permissions', [RoleController::class, 'permissions'])->middleware('permission:system.role.view');
+
+        Route::get('audit-logs', [AuditLogController::class, 'index'])->middleware('permission:system.audit.view');
+
+        // 参数值对所有登录用户可读（前端按参数调整分页与提示），只有管理员能改
+        Route::get('params', [ParamController::class, 'index']);
+        Route::put('params/{key}', [ParamController::class, 'update'])->middleware('permission:system.param.manage');
     });
 });

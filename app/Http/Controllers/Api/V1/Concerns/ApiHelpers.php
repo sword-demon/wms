@@ -3,7 +3,10 @@
 namespace App\Http\Controllers\Api\V1\Concerns;
 
 use App\Models\User;
+use App\Services\AuditLogger;
+use App\Support\SystemParams;
 use Illuminate\Auth\AuthenticationException;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 
 trait ApiHelpers
@@ -24,9 +27,19 @@ trait ApiHelpers
 
     protected function perPage(Request $request): int
     {
-        $perPage = $request->integer('per_page', 20);
+        $perPage = $request->integer('per_page', (int) SystemParams::get(SystemParams::DEFAULT_PER_PAGE));
 
         return max(1, min(100, $perPage));
+    }
+
+    /**
+     * 记录一条审计日志：操作成功之后调用，payload 里的口令类字段会被脱敏。
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    protected function audit(Request $request, string $action, ?Model $target = null, array $payload = []): void
+    {
+        app(AuditLogger::class)->recordForRequest($request, $action, $target, $payload);
     }
 
     /**

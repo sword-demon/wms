@@ -53,6 +53,11 @@ class RoleController extends Controller
             return $role;
         });
 
+        $this->audit($request, 'role.create', $role, [
+            'code' => $role->code,
+            'permissions' => count($data['permissions']),
+        ]);
+
         return ApiResponse::success(
             ['role' => RoleResource::make($role->load('permissions'))->resolve($request)],
             '角色已创建',
@@ -81,6 +86,11 @@ class RoleController extends Controller
 
             $this->syncPermissions($role, $data['permissions']);
         });
+
+        $this->audit($request, 'role.update', $role, [
+            'code' => $role->code,
+            'permissions' => count($data['permissions']),
+        ]);
 
         return ApiResponse::success(
             ['role' => RoleResource::make($role->load('permissions'))->resolve($request)],

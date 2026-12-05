@@ -6,6 +6,7 @@ use App\Enums\DocumentStatus;
 use App\Enums\DocumentType;
 use App\Http\Controllers\Api\V1\Concerns\ApiHelpers;
 use App\Http\Controllers\Controller;
+use App\Models\DocumentLine;
 use App\Models\StockBalance;
 use App\Models\StockTransaction;
 use App\Models\User;
@@ -15,7 +16,7 @@ use App\Support\Quantity;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -88,15 +89,160 @@ class ReportController extends Controller
     }
 
     /**
-     * 盘点报表：盘点单在第二阶段提供，当前返回空结果。
+     * 盘点报表：盘点单明细的快照数量、实盘数量与差异。
      */
-    public function stocktake(Request $request): JsonResponse
+    public function stocktake(Request $request): JsonResponse|StreamedResponse
     {
-        return ApiResponse::paginated(
-            new LengthAwarePaginator([], 0, $this->perPage($request), 1),
-            fn (): array => [],
-            '盘点报表将在第二阶段随盘点管理一起提供',
-        );
+        $user = $this->user($request);
+        $query = $this->stocktakeQuery($request, $user);
+
+        if ($request->query('export') === 'csv') {
+            $rows = $query->limit(self::EXPORT_LIMIT)->get();
+
+            return CsvExport::download(
+                'stocktake-'.now()->format('Ymd').'.csv',
+                ['单号', '状态', '仓库编码', '仓库名称', '库位', '商品编码', '商品名称', '批号', '快照数量', '实盘数量', '差异', '审核时间'],
+                $rows->map(fn (DocumentLine $row): array => [
+                    $row->getAttribute('doc_no'),
+                    DocumentStatus::from((string) $row->getAttribute('status'))->label(),
+                    $row->getAttribute('warehouse_code'),
+                    $row->getAttribute('warehouse_name'),
+                    $row->getAttribute('location_code'),
+                    $row->getAttribute('item_sku'),
+                    $row->getAttribute('item_name'),
+                    $row->getAttribute('lot_no'),
+                    $this->hidesSnapshot($row) ? '' : Quantity::normalize((string) $row->getAttribute('snapshot_quantity')),
+                    $row->getAttribute('counted_quantity') === null ? '' : Quantity::normalize((string) $row->getAttribute('counted_quantity')),
+                    $this->hidesSnapshot($row) ? '' : ($this->difference($row) ?? ''),
+                    $row->getAttribute('approved_at'),
+                ])->all(),
+            );
+        }
+
+        $paginator = $query->paginate($this->perPage($request));
+
+        return ApiResponse::paginated($paginator, fn (DocumentLine $row): array => [
+            'document_id' => (int) $row->getAttribute('document_id'),
+            'doc_no' => $row->getAttribute('doc_no'),
+            'status' => $row->getAttribute('status'),
+            'status_label' => DocumentStatus::from((string) $row->getAttribute('status'))->label(),
+            'warehouse_id' => (int) $row->getAttribute('warehouse_id'),
+            'warehouse_code' => $row->getAttribute('warehouse_code'),
+            'warehouse_name' => $row->getAttribute('warehouse_name'),
+            'location_code' => $row->getAttribute('location_code'),
+            'item_id' => (int) $row->getAttribute('item_id'),
+            'item_sku' => $row->getAttribute('item_sku'),
+            'item_name' => $row->getAttribute('item_name'),
+            'lot_no' => $row->getAttribute('lot_no'),
+            'snapshot_quantity' => $this->hidesSnapshot($row)
+                ? null
+                : Quantity::normalize((string) $row->getAttribute('snapshot_quantity')),
+            'counted_quantity' => $row->getAttribute('counted_quantity') === null
+                ? null
+                : Quantity::normalize((string) $row->getAttribute('counted_quantity')),
+            'difference' => $this->hidesSnapshot($row) ? null : $this->difference($row),
+            'created_at' => $this->isoDateTime($row->getAttribute('document_created_at')),
+            'approved_at' => $this->isoDateTime($row->getAttribute('approved_at')),
+        ]);
+    }
+
+    /**
+     * join 出来的数据库时间没有走模型转换，这里补成与其它接口一致的 ISO 8601。
+     */
+    private function isoDateTime(?string $value): ?string
+    {
+        return $value === null ? null : Carbon::parse($value)->toIso8601String();
+    }
+
+    /**
+     * 盘点差异：实盘减快照；未录入实盘时为空。
+     */
+    private function difference(DocumentLine $row): ?string
+    {
+        $counted = $row->getAttribute('counted_quantity');
+
+        if ($counted === null) {
+            return null;
+        }
+
+        return Quantity::sub((string) $counted, (string) $row->getAttribute('snapshot_quantity'));
+    }
+
+    /**
+     * 盲盘单在审核前不暴露快照数量与差异，避免录入人员从报表拿到系统数量。
+     */
+    private function hidesSnapshot(DocumentLine $row): bool
+    {
+        return (bool) $row->getAttribute('is_blind')
+            && $row->getAttribute('status') !== DocumentStatus::Approved->value;
+    }
+
+    /**
+     * @return Builder<DocumentLine>
+     */
+    private function stocktakeQuery(Request $request, User $user): Builder
+    {
+        $query = DocumentLine::query()
+            ->join('documents', 'documents.id', '=', 'document_lines.document_id')
+            ->join('warehouses', 'warehouses.id', '=', 'documents.warehouse_id')
+            ->join('locations', 'locations.id', '=', 'document_lines.location_id')
+            ->join('items', 'items.id', '=', 'document_lines.item_id')
+            ->join('lots', 'lots.id', '=', 'document_lines.lot_id')
+            ->where('documents.doc_type', DocumentType::Stocktake->value)
+            ->select([
+                'document_lines.id',
+                'document_lines.snapshot_quantity',
+                'document_lines.counted_quantity',
+                'documents.id as document_id',
+                'documents.doc_no as doc_no',
+                'documents.status as status',
+                'documents.is_blind as is_blind',
+                'documents.warehouse_id as warehouse_id',
+                'documents.created_at as document_created_at',
+                'documents.approved_at as approved_at',
+                'warehouses.code as warehouse_code',
+                'warehouses.name as warehouse_name',
+                'locations.code as location_code',
+                'document_lines.item_id as item_id',
+                'items.sku as item_sku',
+                'items.name as item_name',
+                'lots.lot_no as lot_no',
+            ])
+            ->orderByDesc('documents.created_at')
+            ->orderByDesc('document_lines.id');
+
+        $this->scopeWarehouse($query, $user, 'documents.warehouse_id');
+
+        if ($request->filled('warehouse_id')) {
+            $query->where('documents.warehouse_id', $request->integer('warehouse_id'));
+        }
+
+        if ($request->filled('item_id')) {
+            $query->where('document_lines.item_id', $request->integer('item_id'));
+        }
+
+        if ($request->filled('status')) {
+            $query->where('documents.status', $request->string('status')->toString());
+        }
+
+        if ($request->boolean('only_diff')) {
+            // 未审核的盲盘行不参与「仅看差异」，否则会间接暴露是否存在差异。
+            $query->whereNotNull('document_lines.counted_quantity')
+                ->whereColumn('document_lines.counted_quantity', '!=', 'document_lines.snapshot_quantity')
+                ->where(fn (Builder $inner): Builder => $inner
+                    ->where('documents.is_blind', false)
+                    ->orWhere('documents.status', DocumentStatus::Approved->value));
+        }
+
+        if ($request->filled('date_from')) {
+            $query->where('documents.created_at', '>=', $request->date('date_from')->startOfDay());
+        }
+
+        if ($request->filled('date_to')) {
+            $query->where('documents.created_at', '<=', $request->date('date_to')->endOfDay());
+        }
+
+        return $query;
     }
 
     private function movement(Request $request, DocumentType $type, string $name): JsonResponse|StreamedResponse
@@ -299,7 +445,7 @@ class ReportController extends Controller
     }
 
     /**
-     * @param  Builder<StockBalance>|Builder<StockTransaction>  $query
+     * @param  Builder<StockBalance>|Builder<StockTransaction>|Builder<DocumentLine>  $query
      */
     private function scopeWarehouse(Builder $query, User $user, string $column): void
     {

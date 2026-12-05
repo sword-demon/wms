@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Services\AuditLogger;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -49,6 +50,8 @@ class TokenController extends Controller
         if ($deleted === 0) {
             return ApiResponse::error('令牌不存在或无权操作', 404);
         }
+
+        app(AuditLogger::class)->recordForRequest($request, 'auth.token.revoke', null, ['token_id' => $token]);
 
         return ApiResponse::success(message: '设备已下线');
     }

@@ -71,6 +71,15 @@ class DocumentFactory extends Factory
         ]);
     }
 
+    public function stocktake(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'doc_type' => DocumentType::Stocktake,
+            'biz_type' => null,
+            'doc_no' => 'PD'.now()->format('Ymd').fake()->unique()->numerify('####'),
+        ]);
+    }
+
     public function approved(?User $approver = null): static
     {
         return $this->state(fn (array $attributes): array => [

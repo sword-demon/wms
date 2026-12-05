@@ -168,7 +168,9 @@ class AuthTest extends TestCase
             ->getJson('/api/v1/dashboard/summary')
             ->assertOk()
             ->assertJsonPath('data.user.id', $user->id)
-            ->assertJsonCount(5, 'data.stats')
-            ->assertJsonPath('data.stats.0.key', 'warehouses');
+            ->assertJsonCount(6, 'data.stats')
+            ->assertJsonPath('data.stats.0.key', 'warehouses')
+            ->assertJsonPath('data.stats.5.key', 'expiring_lots')
+            ->assertJsonPath('data.expiry_warning_days', 30);
     }
 }

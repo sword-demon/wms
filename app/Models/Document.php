@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\BusinessType;
 use App\Enums\DocumentStatus;
 use App\Enums\DocumentType;
+use App\Enums\StocktakeScope;
 use Database\Factories\DocumentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -25,7 +26,8 @@ use Illuminate\Support\Carbon;
  * @property DocumentStatus $status
  * @property int|null $source_document_id
  * @property bool $is_opening
- * @property string|null $scope_type
+ * @property bool $is_blind
+ * @property StocktakeScope|null $scope_type
  * @property array<string, mixed>|null $scope_payload
  * @property Carbon|null $moved_from
  * @property Carbon|null $moved_to
@@ -46,6 +48,7 @@ use Illuminate\Support\Carbon;
     'status',
     'source_document_id',
     'is_opening',
+    'is_blind',
     'scope_type',
     'scope_payload',
     'moved_from',
@@ -72,6 +75,8 @@ class Document extends Model
             'biz_type' => BusinessType::class,
             'status' => DocumentStatus::class,
             'is_opening' => 'boolean',
+            'is_blind' => 'boolean',
+            'scope_type' => StocktakeScope::class,
             'scope_payload' => 'array',
             'moved_from' => 'datetime',
             'moved_to' => 'datetime',

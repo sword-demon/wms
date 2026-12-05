@@ -24,6 +24,8 @@ export const PERMISSION_PREFIX = {
     reportStocktake: 'report.stocktake',
     user: 'system.user',
     role: 'system.role',
+    audit: 'system.audit',
+    param: 'system.param',
 } as const;
 
 export type PermissionPrefix = (typeof PERMISSION_PREFIX)[keyof typeof PERMISSION_PREFIX];
@@ -36,6 +38,7 @@ export type PermissionAction =
     | 'void'
     | 'disable'
     | 'import'
+    | 'manage'
     | 'reset-password';
 
 export function permission(prefix: string, action: PermissionAction): string {

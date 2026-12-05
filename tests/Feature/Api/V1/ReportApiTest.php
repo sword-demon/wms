@@ -106,6 +106,57 @@ class ReportApiTest extends TestCase
         $this->assertStringContainsString('数量', $outboundCsv);
     }
 
+    public function test_stocktake_report_lists_snapshot_counted_and_difference(): void
+    {
+        $warehouse = Warehouse::factory()->create();
+        $first = Location::factory()->for($warehouse)->create();
+        $second = Location::factory()->for($warehouse)->create();
+        $item = Item::factory()->create(['sku' => 'SKU-1']);
+        $lot = Lot::factory()->for($item)->create(['lot_no' => 'LOT-1']);
+        $stock = app(StockService::class);
+
+        $stock->change($warehouse->id, $first->id, $item->id, $lot->id, '10');
+        $stock->change($warehouse->id, $second->id, $item->id, $lot->id, '5');
+
+        Sanctum::actingAs($this->userWithPermissions(
+            ['stocktake.order.view', 'stocktake.order.create', 'stocktake.order.update', 'stocktake.order.approve', 'report.stocktake.view'],
+            [$warehouse->id],
+        ));
+
+        $created = $this->postJson('/api/v1/stocktakes', [
+            'warehouse_id' => $warehouse->id,
+            'scope_type' => 'warehouse',
+        ])->assertCreated();
+
+        $documentId = $created->json('data.document.id');
+        $lines = $created->json('data.document.lines');
+
+        $this->putJson("/api/v1/stocktakes/{$documentId}/counts", [
+            'counts' => [
+                ['line_id' => $lines[0]['id'], 'counted_quantity' => '12'],
+                ['line_id' => $lines[1]['id'], 'counted_quantity' => '5'],
+            ],
+        ])->assertOk();
+
+        $this->postJson("/api/v1/stocktakes/{$documentId}/approve")->assertOk();
+
+        $response = $this->getJson('/api/v1/reports/stocktake')->assertOk();
+
+        $this->assertSame(2, $response->json('meta.total'));
+
+        $differences = array_column($response->json('data'), 'difference');
+        sort($differences);
+        $this->assertSame(['0.000', '2.000'], $differences);
+
+        $onlyDiff = $this->getJson('/api/v1/reports/stocktake?only_diff=1')->assertOk();
+        $this->assertSame(1, $onlyDiff->json('meta.total'));
+        $this->assertSame('2.000', $onlyDiff->json('data.0.difference'));
+
+        $csv = $this->get('/api/v1/reports/stocktake?export=csv')->assertOk()->streamedContent();
+        $this->assertStringContainsString('快照数量', $csv);
+        $this->assertStringContainsString('实盘数量', $csv);
+    }
+
     public function test_forbids_the_report_without_its_permission(): void
     {
         Sanctum::actingAs($this->userWithPermissions(['stock.balance.view']));

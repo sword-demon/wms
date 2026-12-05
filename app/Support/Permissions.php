@@ -88,6 +88,7 @@ final class Permissions
                     'stocktake.order.create' => '新建盘点单',
                     'stocktake.order.update' => '录入实盘数量',
                     'stocktake.order.approve' => '审核盘点单',
+                    'stocktake.order.void' => '作废盘点单',
                 ],
             ],
             'report' => [

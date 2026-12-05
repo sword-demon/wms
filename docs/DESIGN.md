@@ -37,20 +37,25 @@
 
 四类单据共用两张表，状态机、编号、审核、作废、流水引用因此统一。
 
-`documents`：doc_no（唯一）、doc_type（inbound / outbound / move / transfer / stocktake）、biz_type、warehouse_id、target_warehouse_id（调拨目标仓）、partner_id、status、source_document_id、is_opening、scope_type + scope_payload + moved_from + moved_to（盘点范围）、remark、created_by、approved_by、approved_at、voided_by、voided_at。
+`documents`：doc_no（唯一）、doc_type（inbound / outbound / move / transfer / stocktake）、biz_type、warehouse_id、target_warehouse_id（调拨目标仓）、partner_id、status、source_document_id、is_opening、is_blind（盲盘）、scope_type + scope_payload + moved_from + moved_to（盘点范围）、remark、created_by、approved_by、approved_at、voided_by、voided_at。
 
 `document_lines`：document_id、item_id、lot_id、location_id、to_location_id（移库目标库位）、quantity、snapshot_quantity（盘点快照）、counted_quantity（实盘）、remark。同一单据内同一商品可出现多行。
 
+盘点范围 `scope_type` 取值：`warehouse`（全仓）、`zone`（`scope_payload.zone_ids`）、`location`（`location_ids`）、`item`（`item_ids`）、`moved`（动碰，用 `moved_from` / `moved_to` 按流水筛四元组）。范围在创建时确定并立即抓快照，之后不可修改。
+
 ### 系统管理
 
-`roles`（含 `is_super`）、`role_permission`（role_id + permission_code）、`users`（增加 role_id、is_active）、`user_warehouse`（用户 ↔ 仓库）、`audit_logs`（user_id, action, target_type, target_id, payload, ip, created_at）、`system_params`（key, value）、`sequences`（单据流水号）。
+`roles`（含 `is_super`）、`role_permission`（role_id + permission_code）、`users`（增加 role_id、is_active）、`user_warehouse`（用户 ↔ 仓库）、`audit_logs`（user_id, action, target_type, target_id, payload, ip, created_at；只追加）、`system_params`（key, value）、`sequences`（单据流水号）。
 
-权限码清单写在代码里，`role_permission` 只存权限码字符串，避免清单在数据库里漂移。
+权限码清单写在代码里，`role_permission` 只存权限码字符串，避免清单在数据库里漂移。系统参数的类型、默认值与取值范围同样写在代码里（`App\Support\SystemParams`），数据库只存 key/value，未落库的参数回落到默认值。
+
+审计日志覆盖全部写操作与登录登出（含登录失败），在操作成功之后写入；payload 里的口令、令牌类字段一律脱敏。
 
 ## 3. 状态机与库存规则
 
 - **普通单据**：`draft → approved → voided`，不可逆；已审核不能退回草稿。
-- **盘点单**：`draft → counting → approved`；审核后按差异生成"其他入库单"或"其他出库单"并自动生效。已审核的盘点单不允许作废，要撤销就作废它生成的单据。
+- **盘点单**：`draft → counting → approved`；创建即抓快照，录入实盘数量后进入录入中，全部录入完成才能审核。审核后按差异生成"其他入库单"（盘盈）或"其他出库单"（盘亏）并自动生效，差异为 0 的行不生成单据。草稿可以作废（不影响库存）；已审核的盘点单不允许作废，要撤销就作废它生成的单据。盘点期间库存被其它单据扣减导致盘亏出库库存不足时，整单审核失败并提示重新录入实盘数量。
+- **盲盘**：盘点单可选 `is_blind`，录入时不向录入人显示快照数量；默认值取系统参数 `stocktake_default_blind`。
 - **库存变动的唯一入口**：所有余额变动必须经同一个服务方法（事务 + 行锁 + 改余额 + 写流水）。入库、出库、移库、盘点生成的单据与作废冲回都调用它，其它地方禁止直接改 `stock_balances`。
 - **禁止负库存**：出库审核时余额不足则整单失败。
 - **调拨**：调拨单审核后生成调拨出库单与调拨入库单，各自审核；中间为在途状态。
@@ -74,7 +79,7 @@
           stock.move.{view,create,update,approve,void}
           stock.transfer.{view,create,approve,void}
           stock.opening.import
-盘点      stocktake.order.{view,create,update,approve}
+盘点      stocktake.order.{view,create,update,approve,void}
 报表      report.{balance,inbound,outbound,stocktake}.view
 系统      system.user.{view,create,update,disable,reset-password}
           system.role.{view,create,update}
@@ -89,10 +94,10 @@
 - 基础数据：`/warehouses`、`/zones`、`/locations`、`/items`、`/item-categories`、`/partners`（增删改查 + 停用）；`POST /items/import`、`POST /locations/import`
 - 库存：`GET /stock/balances`、`GET /stock/ledger`、`GET /stock/outbound-suggestions`、`POST /stock/opening-import`
 - 单据：`GET|POST /documents`、`GET|PUT /documents/{id}`、`POST /documents/{id}/approve`、`POST /documents/{id}/void`
-- 盘点：`POST /stocktakes`、`PUT /stocktakes/{id}/counts`、`POST /stocktakes/{id}/approve`
+- 盘点：`POST /stocktakes`、`PUT /stocktakes/{id}/counts`、`POST /stocktakes/{id}/approve`；列表与详情复用 `/documents?doc_type=stocktake`，草稿作废复用 `POST /documents/{id}/void`
 - 调拨：`POST /transfers`、`POST /transfers/{id}/approve`
 - 报表：`GET /reports/{balance,inbound,outbound,stocktake}`，支持 `?export=csv`
-- 系统：`/users`、`/roles`、`/audit-logs`、`/params`
+- 系统：`/users`、`/roles`、`/audit-logs`（只读查询）、`/params`（读取对所有登录用户开放，修改需要 `system.param.manage`）
 
 ## 6. 前端
 

@@ -1,6 +1,7 @@
 import { downloadFile, http } from './client';
 import type {
     AccessToken,
+    AuditLogRow,
     DashboardSummary,
     Document,
     ImportResult,
@@ -17,9 +18,12 @@ import type {
     PermissionGroup,
     ReportBalanceRow,
     ReportMovementRow,
+    ReportStocktakeRow,
     Role,
     StockBalance,
+    StocktakeScopeType,
     StockTransaction,
+    SystemParamRow,
     UpdatePasswordPayload,
     UpdateProfilePayload,
     User,
@@ -225,6 +229,37 @@ export const transferApi = {
 };
 
 /* -------------------------------------------------------------------------- */
+/* 盘点                                                                         */
+/* -------------------------------------------------------------------------- */
+
+export interface StocktakePayload {
+    warehouse_id: number;
+    scope_type: StocktakeScopeType;
+    zone_ids?: number[];
+    location_ids?: number[];
+    item_ids?: number[];
+    moved_from?: string;
+    moved_to?: string;
+    is_blind?: boolean;
+    remark?: string | null;
+}
+
+export interface StocktakeCountRow {
+    line_id: number;
+    counted_quantity: number | string;
+}
+
+export const stocktakeApi = {
+    create: (payload: StocktakePayload): Promise<{ document: Document }> =>
+        http.post('/stocktakes', payload),
+    /** 录入实盘数量，可分多次保存。 */
+    saveCounts: (id: number, counts: StocktakeCountRow[]): Promise<{ document: Document }> =>
+        http.put(`/stocktakes/${id}/counts`, { counts }),
+    approve: (id: number): Promise<{ document: Document }> =>
+        http.post(`/stocktakes/${id}/approve`),
+};
+
+/* -------------------------------------------------------------------------- */
 /* 库存                                                                         */
 /* -------------------------------------------------------------------------- */
 
@@ -265,8 +300,8 @@ export const reportApi = {
         http.getPaginated<ReportMovementRow>('/reports/inbound', params),
     outbound: (params?: Record<string, unknown>): Promise<PaginatedResult<ReportMovementRow>> =>
         http.getPaginated<ReportMovementRow>('/reports/outbound', params),
-    stocktake: (params?: Record<string, unknown>): Promise<PaginatedResult<Record<string, never>>> =>
-        http.getPaginated<Record<string, never>>('/reports/stocktake', params),
+    stocktake: (params?: Record<string, unknown>): Promise<PaginatedResult<ReportStocktakeRow>> =>
+        http.getPaginated<ReportStocktakeRow>('/reports/stocktake', params),
     exportCsv: (kind: ReportKind, params?: Record<string, unknown>): Promise<void> =>
         downloadFile(
             `/reports/${kind}`,
@@ -313,4 +348,17 @@ export const roleApi = {
         http.put(`/roles/${id}`, payload),
     permissions: (): Promise<{ groups: Record<string, PermissionGroup> }> =>
         http.get('/permissions'),
+};
+
+export const auditLogApi = {
+    list: (params?: Record<string, unknown>): Promise<PaginatedResult<AuditLogRow>> =>
+        http.getPaginated<AuditLogRow>('/audit-logs', params),
+};
+
+export const paramApi = {
+    /** 参数对所有登录用户可读。 */
+    list: (): Promise<{ params: SystemParamRow[] }> => http.get('/params'),
+    /** 修改参数需要 system.param.manage 权限。 */
+    update: (key: string, value: number | boolean): Promise<{ params: SystemParamRow[] }> =>
+        http.put(`/params/${key}`, { value }),
 };

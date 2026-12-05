@@ -46,6 +46,11 @@ class TransferController extends Controller
             'doc_type' => DocumentType::Transfer->value,
         ]);
 
+        $this->audit($request, 'document.transfer.create', $document, [
+            'doc_no' => $document->doc_no,
+            'lines' => $document->lines->count(),
+        ]);
+
         return ApiResponse::success(
             ['document' => DocumentResource::make($document->load(self::RELATIONS))->resolve($request)],
             '调拨单已创建',
@@ -62,6 +67,8 @@ class TransferController extends Controller
 
         $approved = $service->approve($user, $transfer);
 
+        $this->audit($request, 'document.transfer.approve', $transfer, ['doc_no' => $transfer->doc_no]);
+
         return ApiResponse::success(
             ['document' => DocumentResource::make($approved->load(self::RELATIONS))->resolve($request)],
             '调拨单已审核，已生成调拨出库单与调拨入库单',
@@ -76,6 +83,8 @@ class TransferController extends Controller
         DocumentPermissions::assert($user, DocumentType::Transfer, 'void');
 
         $voided = $service->void($user, $transfer);
+
+        $this->audit($request, 'document.transfer.void', $transfer, ['doc_no' => $transfer->doc_no]);
 
         return ApiResponse::success(
             ['document' => DocumentResource::make($voided->load(self::RELATIONS))->resolve($request)],

@@ -58,6 +58,8 @@ class ZoneController extends Controller
 
         $zone = Zone::query()->create($data);
 
+        $this->audit($request, 'zone.create', $zone, $data);
+
         return ApiResponse::success(
             ['zone' => ZoneResource::make($zone->load('warehouse'))->resolve($request)],
             '库区已创建',
@@ -79,6 +81,8 @@ class ZoneController extends Controller
 
         $zone->update($data);
 
+        $this->audit($request, 'zone.update', $zone, $data);
+
         return ApiResponse::success(
             ['zone' => ZoneResource::make($zone->load('warehouse'))->resolve($request)],
             '库区已更新',
@@ -90,6 +94,8 @@ class ZoneController extends Controller
         WarehouseAccess::assert($this->user($request), $zone->warehouse_id);
 
         $zone->update(['is_active' => false]);
+
+        $this->audit($request, 'zone.disable', $zone);
 
         return ApiResponse::success(
             ['zone' => ZoneResource::make($zone->load('warehouse'))->resolve($request)],

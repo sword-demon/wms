@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
-import { App, Button, Card, Form, Input, Select, Switch, Table } from 'antd';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { App, Button, Card, Form, Input, Select, Space, Switch, Table, Tag } from 'antd';
 import type { TableProps } from 'antd';
 import { ApiError } from '../../api/client';
-import { stockApi } from '../../api/endpoints';
+import { paramApi, stockApi } from '../../api/endpoints';
 import type { StockBalance } from '../../api/types';
 import { formatQuantity } from '../../lib/format';
 import { FILTER_FORM_CLASS } from '../../lib/form';
@@ -28,6 +28,58 @@ export function StockBalancePage() {
     const [perPage, setPerPage] = useState(20);
     const [total, setTotal] = useState(0);
     const [filters, setFilters] = useState<Record<string, unknown>>({});
+    const [warningDays, setWarningDays] = useState<number | null>(null);
+
+    // 临期提示的天数取自系统参数 expiry_warning_days。
+    useEffect(() => {
+        let cancelled = false;
+
+        paramApi
+            .list()
+            .then((result) => {
+                if (cancelled) {
+                    return;
+                }
+
+                const param = result.params.find((item) => item.key === 'expiry_warning_days');
+
+                setWarningDays(typeof param?.value === 'number' ? param.value : null);
+            })
+            .catch(() => {
+                // 参数读不到时不显示临期标记，不影响余额列表。
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, []);
+
+    // 临期上限：今天加预警天数（只比到日期，与后端 whereDate 口径一致）。
+    const expiryLimit = useMemo(() => {
+        if (warningDays === null) {
+            return null;
+        }
+
+        const date = new Date();
+        date.setHours(0, 0, 0, 0);
+        date.setDate(date.getDate() + warningDays);
+
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+
+        return `${date.getFullYear()}-${month}-${day}`;
+    }, [warningDays]);
+
+    const isExpiring = useCallback(
+        (expiryDate: string): boolean => {
+            if (!expiryLimit) {
+                return false;
+            }
+
+            return expiryDate.slice(0, 10) <= expiryLimit;
+        },
+        [expiryLimit],
+    );
 
     const load = useCallback(() => {
         let cancelled = false;
@@ -103,8 +155,25 @@ export function StockBalancePage() {
         {
             title: '有效期',
             key: 'expiry_date',
-            width: 120,
-            render: (_, record) => record.lot?.expiry_date ?? '—',
+            width: 180,
+            render: (_, record) => {
+                const expiryDate = record.lot?.expiry_date;
+
+                if (!expiryDate) {
+                    return '—';
+                }
+
+                if (!isExpiring(expiryDate)) {
+                    return expiryDate;
+                }
+
+                return (
+                    <Space size={4}>
+                        {expiryDate}
+                        <Tag color="warning">临期</Tag>
+                    </Space>
+                );
+            },
         },
         {
             title: '数量',

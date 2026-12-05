@@ -43,6 +43,8 @@ class ItemCategoryController extends Controller
 
         $category = ItemCategory::query()->create($data);
 
+        $this->audit($request, 'item_category.create', $category, $data);
+
         return ApiResponse::success(
             ['category' => ItemCategoryResource::make($category)->resolve($request)],
             '商品分类已创建',
@@ -58,6 +60,8 @@ class ItemCategoryController extends Controller
 
         $itemCategory->update($data);
 
+        $this->audit($request, 'item_category.update', $itemCategory, $data);
+
         return ApiResponse::success(
             ['category' => ItemCategoryResource::make($itemCategory)->resolve($request)],
             '商品分类已更新',
@@ -67,6 +71,8 @@ class ItemCategoryController extends Controller
     public function disable(Request $request, ItemCategory $itemCategory): JsonResponse
     {
         $itemCategory->update(['is_active' => false]);
+
+        $this->audit($request, 'item_category.disable', $itemCategory);
 
         return ApiResponse::success(
             ['category' => ItemCategoryResource::make($itemCategory)->resolve($request)],
