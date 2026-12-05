@@ -20,7 +20,7 @@ import type { TableProps } from 'antd';
 import { ApiError } from '../api/client';
 import type { PaginatedResult } from '../api/types';
 import { useAuth } from '../context/AuthContext';
-import { applyApiFieldErrors } from '../lib/form';
+import { applyApiFieldErrors, FILTER_FORM_CLASS } from '../lib/form';
 
 export interface CrudOption {
     label: string;
@@ -303,7 +303,7 @@ export function CrudPage<T extends { id: number }, P = Record<string, unknown>>(
                     <Form<Record<string, unknown>>
                         form={filterForm}
                         layout="inline"
-                        className="!mb-4"
+                        className={`!mb-4 ${FILTER_FORM_CLASS}`}
                         onFinish={(values) => {
                             setFiltersValue(values);
                             setPage(1);

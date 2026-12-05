@@ -5,6 +5,7 @@ import { ApiError } from '../../api/client';
 import { itemApi, stockApi } from '../../api/endpoints';
 import type { StockTransaction } from '../../api/types';
 import { formatDateTime, formatQuantity } from '../../lib/format';
+import { FILTER_FORM_CLASS } from '../../lib/form';
 import { useWarehouseOptions } from '../../hooks/useWarehouseOptions';
 import { useRemoteOptions } from '../../hooks/useRemoteOptions';
 
@@ -161,6 +162,7 @@ export function StockLedgerPage() {
                 <Form<FilterValues>
                     form={filterForm}
                     layout="inline"
+                    className={FILTER_FORM_CLASS}
                     onFinish={(values) => {
                         setFilters({
                             warehouse_id: values.warehouse_id,

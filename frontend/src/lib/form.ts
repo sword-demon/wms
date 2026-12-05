@@ -2,6 +2,14 @@ import type { FormInstance } from 'antd';
 import { ApiError } from '../api/client';
 
 /**
+ * 内联筛选表单（layout="inline"）的间距类。
+ *
+ * antd 内联表单项自带 margin-inline-end: 16px，但 margin-bottom 是 0，
+ * 窄屏换行后两行会贴在一起。这里补 12px 行间距，并把列间距拉到 24px。
+ */
+export const FILTER_FORM_CLASS = '!gap-x-2 !gap-y-3';
+
+/**
  * 把后端返回的字段级错误写入 antd 表单。
  *
  * 后端的 errors 可能是嵌套结构（如 lines.0.location_id），这类错误无法直接

@@ -5,6 +5,7 @@ import { ApiError } from '../../api/client';
 import { stockApi } from '../../api/endpoints';
 import type { StockBalance } from '../../api/types';
 import { formatQuantity } from '../../lib/format';
+import { FILTER_FORM_CLASS } from '../../lib/form';
 import { useWarehouseOptions } from '../../hooks/useWarehouseOptions';
 
 interface FilterValues {
@@ -120,6 +121,7 @@ export function StockBalancePage() {
                 <Form<FilterValues>
                     form={filterForm}
                     layout="inline"
+                    className={FILTER_FORM_CLASS}
                     initialValues={{ hide_zero: true }}
                     onFinish={(values) => {
                         setFilters({

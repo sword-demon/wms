@@ -5,6 +5,7 @@ import { ApiError } from '../../api/client';
 import { stockApi } from '../../api/endpoints';
 import type { DocumentLine, InTransitRow } from '../../api/types';
 import { formatDateTime, formatQuantity } from '../../lib/format';
+import { FILTER_FORM_CLASS } from '../../lib/form';
 import { useWarehouseOptions } from '../../hooks/useWarehouseOptions';
 
 /**
@@ -136,6 +137,7 @@ export function InTransitPage() {
                 <Form<{ warehouse_id?: number }>
                     form={filterForm}
                     layout="inline"
+                    className={FILTER_FORM_CLASS}
                     onFinish={(values) => {
                         setFilters({ warehouse_id: values.warehouse_id });
                         setPage(1);

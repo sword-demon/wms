@@ -7,6 +7,7 @@ import type { ReportMovementRow } from '../../api/types';
 import type { ReportKind } from '../../api/endpoints';
 import { formatDateTime, formatQuantity } from '../../lib/format';
 import { withRowKey } from '../../lib/table';
+import { FILTER_FORM_CLASS } from '../../lib/form';
 import { useWarehouseOptions } from '../../hooks/useWarehouseOptions';
 import { useRemoteOptions } from '../../hooks/useRemoteOptions';
 import type { BizTypeOption } from '../../lib/documents';
@@ -172,6 +173,7 @@ export function MovementReportPage({ kind, title, bizTypes }: MovementReportPage
                 <Form<FilterValues>
                     form={filterForm}
                     layout="inline"
+                    className={FILTER_FORM_CLASS}
                     onFinish={(values) => {
                         setFilters({
                             warehouse_id: values.warehouse_id,

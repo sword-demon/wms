@@ -12,6 +12,7 @@ import type { DocumentTypeConfig } from '../../lib/documents';
 import { permission } from '../../lib/permissions';
 import { useWarehouseOptions } from '../../hooks/useWarehouseOptions';
 import { usePartnerOptions } from '../../hooks/usePartnerOptions';
+import { FILTER_FORM_CLASS } from '../../lib/form';
 
 export interface DocumentListPageProps {
     config: DocumentTypeConfig;
@@ -275,7 +276,7 @@ export function DocumentListPage({ config }: DocumentListPageProps) {
                     });
                     setPage(1);
                 }}
-                className="rounded-lg bg-white !p-3"
+                className={`rounded-lg bg-white !p-3 ${FILTER_FORM_CLASS}`}
             >
                 <Form.Item name="q" label="单号">
                     <Input style={{ width: 180 }} placeholder="按单号搜索" allowClear />
