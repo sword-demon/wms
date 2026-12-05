@@ -1,0 +1,29 @@
+/*
+ * Tailwind v4 + Ant Design 共存配置。
+ *
+ * 1. 不引入 preflight，避免 Tailwind 的基础重置破坏 antd 组件样式；
+ * 2. antd v6 的样式在运行时注入且未分层，优先级高于 Tailwind 的 utilities 层。
+ *    因此布局类尽量写在普通容器上；确实需要覆盖 antd 组件样式时，
+ *    使用 Tailwind 的 !important 前缀（例如 !bg-white）。
+ * 3. antd 组件根节点普遍带 resetComponent（margin: 0; padding: 0）以及各自的
+ *    min-height: 0 等重置，会吃掉写在组件上的 Tailwind 间距/尺寸类。
+ *    在 Form、Table、Alert、Layout 等组件根节点上写 mb-*、p-*、pt-*、min-h-*
+ *    时必须加 ! 前缀（例如 !mb-4、!p-3、!min-h-screen），否则计算值为 0。
+ */
+@layer theme, base, components, utilities;
+
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+
+@layer base {
+    html,
+    body,
+    #root {
+        height: 100%;
+    }
+
+    body {
+        margin: 0;
+        background-color: #f5f6fa;
+    }
+}

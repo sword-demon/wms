@@ -1,0 +1,128 @@
+<?php
+
+use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\DashboardController;
+use App\Http\Controllers\Api\V1\DocumentController;
+use App\Http\Controllers\Api\V1\InTransitController;
+use App\Http\Controllers\Api\V1\ItemCategoryController;
+use App\Http\Controllers\Api\V1\ItemController;
+use App\Http\Controllers\Api\V1\LocationController;
+use App\Http\Controllers\Api\V1\OpeningImportController;
+use App\Http\Controllers\Api\V1\OutboundSuggestionController;
+use App\Http\Controllers\Api\V1\PartnerController;
+use App\Http\Controllers\Api\V1\ProfileController;
+use App\Http\Controllers\Api\V1\ReportController;
+use App\Http\Controllers\Api\V1\RoleController;
+use App\Http\Controllers\Api\V1\StockBalanceController;
+use App\Http\Controllers\Api\V1\StockLedgerController;
+use App\Http\Controllers\Api\V1\TokenController;
+use App\Http\Controllers\Api\V1\TransferController;
+use App\Http\Controllers\Api\V1\UserController;
+use App\Http\Controllers\Api\V1\WarehouseController;
+use App\Http\Controllers\Api\V1\ZoneController;
+use Illuminate\Support\Facades\Route;
+
+/*
+|--------------------------------------------------------------------------
+| API 路由
+|--------------------------------------------------------------------------
+|
+| 前端 SPA（frontend/）通过 Bearer 令牌调用这些接口。
+| 统一前缀：/api/v1
+|
+*/
+
+Route::prefix('v1')->group(function (): void {
+    Route::prefix('auth')->group(function (): void {
+        Route::post('login', [AuthController::class, 'login'])->middleware('throttle:login');
+
+        Route::middleware('auth:sanctum')->group(function (): void {
+            Route::get('me', [AuthController::class, 'me']);
+            Route::post('logout', [AuthController::class, 'logout']);
+            Route::post('logout-all', [AuthController::class, 'logoutAll']);
+            Route::get('tokens', [TokenController::class, 'index']);
+            Route::delete('tokens/{token}', [TokenController::class, 'destroy'])
+                ->whereNumber('token');
+        });
+    });
+
+    Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
+        Route::get('dashboard/summary', [DashboardController::class, 'summary']);
+
+        Route::put('profile', [ProfileController::class, 'update']);
+        Route::put('profile/password', [ProfileController::class, 'updatePassword']);
+
+        // 基础数据：仓库
+        Route::get('warehouses', [WarehouseController::class, 'index'])->middleware('permission:basic.warehouse.view');
+        Route::post('warehouses', [WarehouseController::class, 'store'])->middleware('permission:basic.warehouse.create');
+        Route::put('warehouses/{warehouse}', [WarehouseController::class, 'update'])->middleware('permission:basic.warehouse.update');
+        Route::post('warehouses/{warehouse}/disable', [WarehouseController::class, 'disable'])->middleware('permission:basic.warehouse.disable');
+
+        // 基础数据：库区与库位
+        Route::get('zones', [ZoneController::class, 'index'])->middleware('permission:basic.location.view');
+        Route::post('zones', [ZoneController::class, 'store'])->middleware('permission:basic.location.create');
+        Route::put('zones/{zone}', [ZoneController::class, 'update'])->middleware('permission:basic.location.update');
+        Route::post('zones/{zone}/disable', [ZoneController::class, 'disable'])->middleware('permission:basic.location.disable');
+
+        Route::get('locations', [LocationController::class, 'index'])->middleware('permission:basic.location.view');
+        Route::post('locations', [LocationController::class, 'store'])->middleware('permission:basic.location.create');
+        Route::post('locations/import', [LocationController::class, 'import'])->middleware('permission:basic.location.create');
+        Route::put('locations/{location}', [LocationController::class, 'update'])->middleware('permission:basic.location.update');
+        Route::post('locations/{location}/disable', [LocationController::class, 'disable'])->middleware('permission:basic.location.disable');
+
+        // 基础数据：商品与分类
+        Route::get('item-categories', [ItemCategoryController::class, 'index'])->middleware('permission:basic.category.view');
+        Route::post('item-categories', [ItemCategoryController::class, 'store'])->middleware('permission:basic.category.create');
+        Route::put('item-categories/{itemCategory}', [ItemCategoryController::class, 'update'])->middleware('permission:basic.category.update');
+        Route::post('item-categories/{itemCategory}/disable', [ItemCategoryController::class, 'disable'])->middleware('permission:basic.category.disable');
+
+        Route::get('items', [ItemController::class, 'index'])->middleware('permission:basic.item.view');
+        Route::post('items', [ItemController::class, 'store'])->middleware('permission:basic.item.create');
+        Route::post('items/import', [ItemController::class, 'import'])->middleware('permission:basic.item.import');
+        Route::put('items/{item}', [ItemController::class, 'update'])->middleware('permission:basic.item.update');
+        Route::post('items/{item}/disable', [ItemController::class, 'disable'])->middleware('permission:basic.item.disable');
+
+        // 基础数据：往来单位
+        Route::get('partners', [PartnerController::class, 'index'])->middleware('permission:basic.partner.view');
+        Route::post('partners', [PartnerController::class, 'store'])->middleware('permission:basic.partner.create');
+        Route::put('partners/{partner}', [PartnerController::class, 'update'])->middleware('permission:basic.partner.update');
+        Route::post('partners/{partner}/disable', [PartnerController::class, 'disable'])->middleware('permission:basic.partner.disable');
+
+        // 库存
+        Route::get('stock/balances', [StockBalanceController::class, 'index'])->middleware('permission:stock.balance.view');
+        Route::get('stock/ledger', [StockLedgerController::class, 'index'])->middleware('permission:stock.ledger.view');
+        Route::get('stock/outbound-suggestions', [OutboundSuggestionController::class, 'index'])->middleware('permission:outbound.order.view');
+        Route::get('stock/in-transit', [InTransitController::class, 'index'])->middleware('permission:stock.transfer.view');
+        Route::post('stock/opening-import', [OpeningImportController::class, 'store'])->middleware('permission:stock.opening.import');
+
+        // 单据（入库 / 出库 / 移库 / 调拨 / 盘点共用，权限按单据类型在控制器内判定）
+        Route::get('documents', [DocumentController::class, 'index']);
+        Route::post('documents', [DocumentController::class, 'store']);
+        Route::get('documents/{document}', [DocumentController::class, 'show']);
+        Route::put('documents/{document}', [DocumentController::class, 'update']);
+        Route::post('documents/{document}/approve', [DocumentController::class, 'approve']);
+        Route::post('documents/{document}/void', [DocumentController::class, 'void']);
+
+        Route::post('transfers', [TransferController::class, 'store']);
+        Route::post('transfers/{document}/approve', [TransferController::class, 'approve']);
+        Route::post('transfers/{document}/void', [TransferController::class, 'void']);
+
+        // 报表
+        Route::get('reports/balance', [ReportController::class, 'balance'])->middleware('permission:report.balance.view');
+        Route::get('reports/inbound', [ReportController::class, 'inbound'])->middleware('permission:report.inbound.view');
+        Route::get('reports/outbound', [ReportController::class, 'outbound'])->middleware('permission:report.outbound.view');
+        Route::get('reports/stocktake', [ReportController::class, 'stocktake'])->middleware('permission:report.stocktake.view');
+
+        // 系统管理
+        Route::get('users', [UserController::class, 'index'])->middleware('permission:system.user.view');
+        Route::post('users', [UserController::class, 'store'])->middleware('permission:system.user.create');
+        Route::put('users/{user}', [UserController::class, 'update'])->middleware('permission:system.user.update');
+        Route::post('users/{user}/disable', [UserController::class, 'disable'])->middleware('permission:system.user.disable');
+        Route::post('users/{user}/reset-password', [UserController::class, 'resetPassword'])->middleware('permission:system.user.reset-password');
+
+        Route::get('roles', [RoleController::class, 'index'])->middleware('permission:system.role.view');
+        Route::post('roles', [RoleController::class, 'store'])->middleware('permission:system.role.create');
+        Route::put('roles/{role}', [RoleController::class, 'update'])->middleware('permission:system.role.update');
+        Route::get('permissions', [RoleController::class, 'permissions'])->middleware('permission:system.role.view');
+    });
+});
