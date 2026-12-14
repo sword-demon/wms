@@ -34,6 +34,7 @@ final class AuditActions
         'token' => '令牌',
         'task' => '作业任务',
         'rule' => '规则',
+        'wave' => '出库波次',
     ];
 
     /**
@@ -59,6 +60,9 @@ final class AuditActions
         'progress' => '登记进度',
         'cancel' => '取消',
         'publish' => '发布',
+        'generate' => '生成',
+        'release' => '释放',
+        'override' => '人工覆盖',
     ];
 
     /**

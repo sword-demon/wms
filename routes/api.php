@@ -13,6 +13,9 @@ use App\Http\Controllers\Api\V1\LocationController;
 use App\Http\Controllers\Api\V1\LocationRecommendationController;
 use App\Http\Controllers\Api\V1\OpeningImportController;
 use App\Http\Controllers\Api\V1\OutboundSuggestionController;
+use App\Http\Controllers\Api\V1\OutboundTaskController;
+use App\Http\Controllers\Api\V1\OutboundWaveController;
+use App\Http\Controllers\Api\V1\OutboundWaveRuleController;
 use App\Http\Controllers\Api\V1\ParamController;
 use App\Http\Controllers\Api\V1\PartnerController;
 use App\Http\Controllers\Api\V1\ProfileController;
@@ -137,6 +140,34 @@ Route::prefix('v1')->group(function (): void {
         Route::post('inbound-tasks/{task}/cancel', [InboundTaskController::class, 'cancel'])
             ->middleware('permission:inbound.task.cancel')
             ->whereNumber('task');
+
+        // 出库波次与拣货：任务、规则版本、预览、波次、人工覆盖
+        Route::get('outbound-wave-rules', [OutboundWaveRuleController::class, 'index'])->middleware('permission:outbound.wave.view');
+        Route::post('outbound-wave-rules', [OutboundWaveRuleController::class, 'store'])->middleware('permission:outbound.wave.rule.manage');
+        Route::get('outbound-tasks', [OutboundTaskController::class, 'index'])->middleware('permission:outbound.task.view');
+        Route::post('outbound-tasks/generate', [OutboundTaskController::class, 'generate'])->middleware('permission:outbound.task.create');
+        Route::post('outbound-tasks', [OutboundTaskController::class, 'store'])->middleware('permission:outbound.task.create');
+        Route::get('outbound-tasks/{task}', [OutboundTaskController::class, 'show'])
+            ->middleware('permission:outbound.task.view')
+            ->whereNumber('task');
+        Route::get('outbound-waves', [OutboundWaveController::class, 'index'])->middleware('permission:outbound.wave.view');
+        Route::get('outbound-waves/preview', [OutboundWaveController::class, 'preview'])->middleware('permission:outbound.wave.view');
+        Route::post('outbound-waves', [OutboundWaveController::class, 'store'])->middleware('permission:outbound.wave.create');
+        Route::get('outbound-waves/{wave}', [OutboundWaveController::class, 'show'])
+            ->middleware('permission:outbound.wave.view')
+            ->whereNumber('wave');
+        Route::post('outbound-waves/{wave}/release', [OutboundWaveController::class, 'release'])
+            ->middleware('permission:outbound.wave.release')
+            ->whereNumber('wave');
+        Route::post('outbound-waves/{wave}/cancel', [OutboundWaveController::class, 'cancel'])
+            ->middleware('permission:outbound.wave.cancel')
+            ->whereNumber('wave');
+        Route::get('outbound-waves/{wave}/picking-plan', [OutboundWaveController::class, 'pickingPlan'])
+            ->middleware('permission:outbound.wave.view')
+            ->whereNumber('wave');
+        Route::post('outbound-waves/{wave}/overrides', [OutboundWaveController::class, 'override'])
+            ->middleware('permission:outbound.wave.override')
+            ->whereNumber('wave');
 
         // 盘点：范围在创建时确定，之后只能录入实盘数量与审核
         Route::post('stocktakes', [StocktakeController::class, 'store'])->middleware('permission:stocktake.order.create');

@@ -31,6 +31,7 @@ class DocumentService
         private readonly DocumentNumberService $numbers,
         private readonly StockReservationService $reservations,
         private readonly InboundTaskService $inboundTasks,
+        private readonly OutboundTaskService $outboundTasks,
     ) {}
 
     /**
@@ -95,6 +96,7 @@ class DocumentService
 
             if ($type === DocumentType::Outbound) {
                 $this->reservations->resolveForDocument($locked->getKey(), 'released');
+                $this->outboundTasks->cancelForDocument($locked->getKey(), $actor, 'source_document_updated');
             }
 
             $warehouse = $this->resolveWarehouse((int) $data['warehouse_id']);
@@ -162,6 +164,7 @@ class DocumentService
 
             if ($locked->doc_type === DocumentType::Outbound) {
                 $this->reservations->resolveForDocument($locked->getKey(), 'consumed');
+                $this->outboundTasks->cancelForDocument($locked->getKey(), $actor, 'source_document_approved');
             }
 
             match ($locked->doc_type) {
@@ -216,6 +219,7 @@ class DocumentService
 
             if ($locked->doc_type === DocumentType::Outbound) {
                 $this->reservations->resolveForDocument($locked->getKey(), 'released');
+                $this->outboundTasks->cancelForDocument($locked->getKey(), $actor, 'source_document_voided');
             }
 
             $locked->update([

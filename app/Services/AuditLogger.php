@@ -10,6 +10,10 @@ use App\Models\InboundTaskRuleVersion;
 use App\Models\Item;
 use App\Models\ItemCategory;
 use App\Models\Location;
+use App\Models\OutboundTask;
+use App\Models\OutboundWave;
+use App\Models\OutboundWaveDecision;
+use App\Models\OutboundWaveRuleVersion;
 use App\Models\Partner;
 use App\Models\Role;
 use App\Models\SystemParam;
@@ -47,6 +51,10 @@ class AuditLogger
         InboundTask::class => 'inbound_task',
         InboundTaskRuleVersion::class => 'inbound_task_rule',
         InboundTaskManualItem::class => 'inbound_task_manual_item',
+        OutboundTask::class => 'outbound_task',
+        OutboundWave::class => 'outbound_wave',
+        OutboundWaveRuleVersion::class => 'outbound_wave_rule',
+        OutboundWaveDecision::class => 'outbound_wave_decision',
     ];
 
     /**
