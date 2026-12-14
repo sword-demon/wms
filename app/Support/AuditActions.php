@@ -40,6 +40,7 @@ final class AuditActions
         'route' => '跨仓路线',
         'safety_stock' => '安全库存',
         'agent_authorization' => 'Agent 授权',
+        'strategy' => '声明式策略',
     ];
 
     /**
@@ -78,6 +79,7 @@ final class AuditActions
         'confirm' => '确认',
         'adjust' => '调整',
         'grant' => '授予',
+        'rollback' => '回滚',
     ];
 
     /**

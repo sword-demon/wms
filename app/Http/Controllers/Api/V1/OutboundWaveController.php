@@ -94,6 +94,9 @@ class OutboundWaveController extends Controller
                 ->all(),
             'excluded' => array_map(fn (array $excluded): array => $this->taskSummary($excluded['task'])
                 + ['reason' => $excluded['reason']], $result['excluded']),
+            'strategy_version_id' => $result['strategy_version_id'] ?? null,
+            'strategy_used_default' => $result['strategy_used_default'],
+            'strategy_fallback_reason' => $result['strategy_fallback_reason'] ?? null,
         ]);
     }
 
@@ -118,6 +121,7 @@ class OutboundWaveController extends Controller
                 'wave_no' => $wave->wave_no,
                 'warehouse_id' => $wave->warehouse_id,
                 'rule_version_id' => $wave->rule_version_id,
+                'strategy_version_id' => $wave->strategy_version_id,
                 'picking_strategy' => $wave->picking_strategy->value,
                 'task_count' => $wave->task_count,
                 'planned_quantity' => $wave->planned_quantity,

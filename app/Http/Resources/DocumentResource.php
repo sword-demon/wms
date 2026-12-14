@@ -93,6 +93,7 @@ class DocumentResource extends JsonResource
                     'id' => $decision->id,
                     'document_line_id' => $decision->document_line_id,
                     'type' => $decision->recommendation_type,
+                    'strategy_version_id' => $decision->strategy_version_id,
                     'recommended' => $decision->recommended,
                     'selected' => $decision->selected,
                     'actor_id' => $decision->actor_id,

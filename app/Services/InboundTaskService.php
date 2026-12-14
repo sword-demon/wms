@@ -6,6 +6,7 @@ use App\Enums\DocumentStatus;
 use App\Enums\DocumentType;
 use App\Enums\InboundTaskOrigin;
 use App\Enums\InboundTaskStatus;
+use App\Enums\StrategyType;
 use App\Exceptions\BusinessRuleException;
 use App\Models\Document;
 use App\Models\DocumentLine;
@@ -33,12 +34,13 @@ class InboundTaskService
         private readonly InboundTaskRuleService $rules,
         private readonly InboundTaskNumberService $numbers,
         private readonly AuditLogger $audit,
+        private readonly CustomStrategyService $strategies,
     ) {}
 
     /**
      * 按已发布规则聚合符合条件的入库单明细，重复触发只处理尚未被活动任务占用的来源。
      *
-     * @return array{tasks: Collection<int, InboundTask>, rule_version: InboundTaskRuleVersion, eligible_lines: int, skipped_lines: int, replayed: bool}
+     * @return array{tasks: Collection<int, InboundTask>, rule_version: InboundTaskRuleVersion, eligible_lines: int, skipped_lines: int, replayed: bool, strategy_version_id: int|null, strategy_used_default: bool, strategy_fallback_reason: string|null}
      */
     public function aggregate(
         User $actor,
@@ -82,6 +84,9 @@ class InboundTaskService
                 }
 
                 $plan = $this->plan($rule, $warehouseIds, true);
+                $strategyVersionId = isset($plan['strategy_version_id'])
+                    ? (int) $plan['strategy_version_id']
+                    : null;
                 /** @var Collection<int, InboundTask> $tasks */
                 $tasks = new Collection;
 
@@ -93,6 +98,7 @@ class InboundTaskService
                         null,
                         null,
                         $chunk,
+                        $strategyVersionId,
                     ));
                 }
 
@@ -108,6 +114,7 @@ class InboundTaskService
                             'task_ids' => $tasks->map(static fn (InboundTask $task): int => (int) $task->getKey())->all(),
                             'eligible_lines' => $plan['eligible_lines'],
                             'skipped_lines' => $plan['skipped_lines'],
+                            'strategy_version_id' => $strategyVersionId,
                         ],
                     ]);
                 }
@@ -117,6 +124,9 @@ class InboundTaskService
                     'rule_version' => $rule,
                     'eligible_lines' => $plan['eligible_lines'],
                     'skipped_lines' => $plan['skipped_lines'],
+                    'strategy_version_id' => $strategyVersionId,
+                    'strategy_used_default' => $plan['strategy_used_default'],
+                    'strategy_fallback_reason' => $plan['strategy_fallback_reason'] ?? null,
                     'replayed' => false,
                 ];
             }, attempts: 3);
@@ -136,7 +146,7 @@ class InboundTaskService
     }
 
     /**
-     * @return array{tasks: Collection<int, InboundTask>, rule_version: InboundTaskRuleVersion, eligible_lines: int, skipped_lines: int, replayed: bool}
+     * @return array{tasks: Collection<int, InboundTask>, rule_version: InboundTaskRuleVersion, eligible_lines: int, skipped_lines: int, replayed: bool, strategy_version_id: int|null, strategy_used_default: bool, strategy_fallback_reason: string|null}
      */
     private function replayAggregateCommand(
         InboundTaskCommand $command,
@@ -169,6 +179,11 @@ class InboundTaskService
             'rule_version' => $rule,
             'eligible_lines' => (int) ($command->result['eligible_lines'] ?? 0),
             'skipped_lines' => (int) ($command->result['skipped_lines'] ?? 0),
+            'strategy_version_id' => isset($command->result['strategy_version_id'])
+                ? (int) $command->result['strategy_version_id']
+                : null,
+            'strategy_used_default' => ! isset($command->result['strategy_version_id']),
+            'strategy_fallback_reason' => null,
             'replayed' => true,
         ];
     }
@@ -752,7 +767,7 @@ class InboundTaskService
     /**
      * 只读建议：返回按当前规则将生成的任务分组与未分配任务的分配建议，不产生任何写入。
      *
-     * @return array{rule_version: InboundTaskRuleVersion, proposed_tasks: list<array<string, mixed>>, assignment_suggestions: list<array<string, mixed>>}
+     * @return array{rule_version: InboundTaskRuleVersion, proposed_tasks: list<array<string, mixed>>, assignment_suggestions: list<array<string, mixed>>, strategy_version_id: int|null, strategy_used_default: bool, strategy_fallback_reason: string|null}
      */
     public function suggest(User $actor, ?int $warehouseId = null, ?int $ruleVersionId = null): array
     {
@@ -839,17 +854,27 @@ class InboundTaskService
             'rule_version' => $rule,
             'proposed_tasks' => $proposed,
             'assignment_suggestions' => $assignmentSuggestions,
+            'strategy_version_id' => $plan['strategy_version_id'] ?? null,
+            'strategy_used_default' => $plan['strategy_used_default'],
+            'strategy_fallback_reason' => $plan['strategy_fallback_reason'] ?? null,
         ];
     }
 
     /**
      * @param  list<int>|null  $warehouseIds
-     * @return array{chunks: list<array{warehouse_id: int, group_key: string, grouping: array<string, mixed>, planned_quantity: string, sources: list<array{document: Document, line: DocumentLine, quantity: string}>}>, eligible_lines: int, skipped_lines: int}
+     * @return array{chunks: list<array{warehouse_id: int, group_key: string, grouping: array<string, mixed>, planned_quantity: string, sources: list<array{document: Document, line: DocumentLine, quantity: string}>}>, eligible_lines: int, skipped_lines: int, strategy_version_id: int|null, strategy_used_default: bool, strategy_fallback_reason: string|null}
      */
     private function plan(InboundTaskRuleVersion $rule, ?array $warehouseIds, bool $lock): array
     {
         if ($warehouseIds === []) {
-            return ['chunks' => [], 'eligible_lines' => 0, 'skipped_lines' => 0];
+            return [
+                'chunks' => [],
+                'eligible_lines' => 0,
+                'skipped_lines' => 0,
+                'strategy_version_id' => null,
+                'strategy_used_default' => true,
+                'strategy_fallback_reason' => null,
+            ];
         }
 
         $groupFields = $this->groupFields($rule);
@@ -887,7 +912,14 @@ class InboundTaskService
         }
 
         if ($lineIds === []) {
-            return ['chunks' => [], 'eligible_lines' => 0, 'skipped_lines' => 0];
+            return [
+                'chunks' => [],
+                'eligible_lines' => 0,
+                'skipped_lines' => 0,
+                'strategy_version_id' => null,
+                'strategy_used_default' => true,
+                'strategy_fallback_reason' => null,
+            ];
         }
 
         $usage = $this->allocationUsage($lineIds, $lock);
@@ -944,10 +976,68 @@ class InboundTaskService
             $chunks = array_merge($chunks, $this->chunksForGroup($groupKey, $meta, $candidates, $maxQuantity));
         }
 
+        $strategyDecision = $this->applyStrategyToChunks($chunks, $warehouseIds);
+
         return [
-            'chunks' => $chunks,
+            'chunks' => $strategyDecision['chunks'],
             'eligible_lines' => $eligibleLines,
             'skipped_lines' => $skippedLines,
+            'strategy_version_id' => $strategyDecision['strategy_version_id'],
+            'strategy_used_default' => $strategyDecision['used_default'],
+            'strategy_fallback_reason' => $strategyDecision['fallback_reason'],
+        ];
+    }
+
+    /**
+     * @param  list<array{warehouse_id: int, group_key: string, grouping: array<string, mixed>, planned_quantity: string, sources: list<array{document: Document, line: DocumentLine, quantity: string}>}>  $chunks
+     * @param  list<int>|null  $warehouseIds
+     * @return array{chunks: list<array{warehouse_id: int, group_key: string, grouping: array<string, mixed>, planned_quantity: string, sources: list<array{document: Document, line: DocumentLine, quantity: string}>}>, strategy_version_id: int|null, used_default: bool, fallback_reason: string|null}
+     */
+    private function applyStrategyToChunks(array $chunks, ?array $warehouseIds): array
+    {
+        if ($chunks === []) {
+            return ['chunks' => [], 'strategy_version_id' => null, 'used_default' => true, 'fallback_reason' => null];
+        }
+
+        $candidates = [];
+
+        foreach ($chunks as $chunk) {
+            $grouping = $chunk['grouping'];
+            $candidate = [
+                'warehouse_id' => (int) $chunk['warehouse_id'],
+                'planned_quantity' => (string) $chunk['planned_quantity'],
+                'source_count' => count($chunk['sources']),
+                'group_key' => (string) $chunk['group_key'],
+            ];
+
+            foreach (['biz_type', 'partner_id', 'item_category_id', 'item_id', 'lot_id', 'location_id', 'document_id', 'document_line_id'] as $field) {
+                if (array_key_exists($field, $grouping) && is_scalar($grouping[$field])) {
+                    $candidate[$field] = in_array($field, ['biz_type'], true)
+                        ? (string) $grouping[$field]
+                        : (int) $grouping[$field];
+                } else {
+                    $candidate[$field] = null;
+                }
+            }
+
+            $candidates[] = $candidate;
+        }
+
+        $context = [
+            'warehouse_id' => $warehouseIds !== null && count($warehouseIds) === 1 ? (int) $warehouseIds[0] : null,
+        ];
+        $decision = $this->strategies->runtimeDecision(StrategyType::InboundAggregation, $context, $candidates);
+        $orderedChunks = [];
+
+        foreach ($decision['selected'] as $selected) {
+            $orderedChunks[] = $chunks[$selected['index']];
+        }
+
+        return [
+            'chunks' => $orderedChunks,
+            'strategy_version_id' => $decision['strategy_version_id'],
+            'used_default' => $decision['used_default'],
+            'fallback_reason' => $decision['fallback_reason'],
         ];
     }
 
@@ -1039,12 +1129,14 @@ class InboundTaskService
         ?string $idempotencyKey,
         ?string $remark,
         array $chunk,
+        ?int $strategyVersionId = null,
     ): InboundTask {
         $task = InboundTask::query()->create([
             'task_no' => $this->numbers->next(),
             'warehouse_id' => $chunk['warehouse_id'],
             'status' => InboundTaskStatus::Pending,
             'rule_version_id' => $rule->getKey(),
+            'strategy_version_id' => $strategyVersionId,
             'origin' => $origin,
             'group_key' => $chunk['group_key'],
             'grouping' => $chunk['grouping'],

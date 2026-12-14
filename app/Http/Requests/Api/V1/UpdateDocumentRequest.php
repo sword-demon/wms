@@ -57,6 +57,7 @@ class UpdateDocumentRequest extends FormRequest
             'lines.*.recommendation_decision.recommended' => ['required_with:lines.*.recommendation_decision', 'array'],
             'lines.*.recommendation_decision.selected' => ['required_with:lines.*.recommendation_decision', 'array'],
             'lines.*.recommendation_decision.override_reason' => ['nullable', 'string', 'max:500'],
+            'lines.*.recommendation_decision.strategy_version_id' => ['nullable', 'integer', Rule::exists('custom_strategy_versions', 'id')],
         ];
     }
 }

@@ -138,6 +138,8 @@ final class Permissions
                     'system.role.update' => '编辑角色',
                     'system.audit.view' => '查看审计日志',
                     'system.param.manage' => '管理系统参数',
+                    'system.strategy.view' => '查看与模拟声明式策略',
+                    'system.strategy.manage' => '管理声明式策略',
                     'system.agent.authorization.view' => '查看 Agent 执行授权',
                     'system.agent.authorization.manage' => '管理 Agent 执行授权',
                 ],

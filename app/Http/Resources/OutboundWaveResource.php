@@ -25,6 +25,7 @@ class OutboundWaveResource extends JsonResource
             'status' => $this->status->value,
             'status_label' => $this->status->label(),
             'rule_version_id' => $this->rule_version_id,
+            'strategy_version_id' => $this->strategy_version_id,
             'requested_rule_version_id' => $this->requested_rule_version_id,
             'picking_strategy' => $this->picking_strategy->value,
             'picking_strategy_label' => $this->picking_strategy->label(),

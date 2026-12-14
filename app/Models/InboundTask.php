@@ -20,6 +20,7 @@ use Illuminate\Support\Carbon;
  * @property int $warehouse_id
  * @property InboundTaskStatus $status
  * @property int $rule_version_id
+ * @property int|null $strategy_version_id
  * @property InboundTaskOrigin $origin
  * @property string $group_key
  * @property array<string, mixed> $grouping
@@ -45,6 +46,7 @@ use Illuminate\Support\Carbon;
     'warehouse_id',
     'status',
     'rule_version_id',
+    'strategy_version_id',
     'origin',
     'group_key',
     'grouping',

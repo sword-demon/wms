@@ -21,6 +21,7 @@ use Illuminate\Support\Carbon;
  * @property int $warehouse_id
  * @property OutboundWaveStatus $status
  * @property int $rule_version_id
+ * @property int|null $strategy_version_id
  * @property int|null $requested_rule_version_id
  * @property PickingStrategy $picking_strategy
  * @property string $request_hash
@@ -41,6 +42,7 @@ use Illuminate\Support\Carbon;
     'warehouse_id',
     'status',
     'rule_version_id',
+    'strategy_version_id',
     'requested_rule_version_id',
     'picking_strategy',
     'request_hash',

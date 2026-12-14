@@ -26,6 +26,7 @@ use App\Http\Controllers\Api\V1\StockBalanceController;
 use App\Http\Controllers\Api\V1\StockLedgerController;
 use App\Http\Controllers\Api\V1\StockReservationController;
 use App\Http\Controllers\Api\V1\StocktakeController;
+use App\Http\Controllers\Api\V1\StrategyController;
 use App\Http\Controllers\Api\V1\TokenController;
 use App\Http\Controllers\Api\V1\TransferController;
 use App\Http\Controllers\Api\V1\TransferPlanController;
@@ -252,6 +253,28 @@ Route::prefix('v1')->group(function (): void {
         Route::post('agent-authorizations/{authorization}/revoke', [AgentAuthorizationController::class, 'revoke'])
             ->middleware('permission:system.agent.authorization.manage')
             ->whereNumber('authorization');
+
+        // 受限声明式策略：查看/模拟与草稿、发布、停用、回滚
+        Route::get('strategies', [StrategyController::class, 'index'])
+            ->middleware('permission:system.strategy.view');
+        Route::get('strategies/{type}', [StrategyController::class, 'show'])
+            ->middleware('permission:system.strategy.view');
+        Route::post('strategies/{type}/drafts', [StrategyController::class, 'createDraft'])
+            ->middleware('permission:system.strategy.manage');
+        Route::post('strategies/{type}/simulate', [StrategyController::class, 'simulate'])
+            ->middleware('permission:system.strategy.view');
+        Route::put('strategies/versions/{version}/draft', [StrategyController::class, 'updateDraft'])
+            ->middleware('permission:system.strategy.manage')
+            ->whereNumber('version');
+        Route::post('strategies/versions/{version}/publish', [StrategyController::class, 'publish'])
+            ->middleware('permission:system.strategy.manage')
+            ->whereNumber('version');
+        Route::post('strategies/versions/{version}/disable', [StrategyController::class, 'disable'])
+            ->middleware('permission:system.strategy.manage')
+            ->whereNumber('version');
+        Route::post('strategies/versions/{version}/rollback', [StrategyController::class, 'rollback'])
+            ->middleware('permission:system.strategy.manage')
+            ->whereNumber('version');
 
         // 参数值对所有登录用户可读（前端按参数调整分页与提示），只有管理员能改
         Route::get('params', [ParamController::class, 'index']);

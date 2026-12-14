@@ -19,6 +19,7 @@ use Illuminate\Support\Carbon;
  * @property string $plan_no
  * @property TransferPlanStatus $status
  * @property int $policy_version_id
+ * @property int|null $strategy_version_id
  * @property string $idempotency_key
  * @property string $request_hash
  * @property array<string, mixed> $result
@@ -32,6 +33,7 @@ use Illuminate\Support\Carbon;
     'plan_no',
     'status',
     'policy_version_id',
+    'strategy_version_id',
     'idempotency_key',
     'request_hash',
     'result',

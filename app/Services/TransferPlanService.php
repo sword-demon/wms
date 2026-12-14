@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\StrategyType;
 use App\Enums\TransferPlanStatus;
 use App\Exceptions\BusinessRuleException;
 use App\Models\Document;
@@ -40,6 +41,7 @@ class TransferPlanService
         private readonly TransferPlanNumberService $numbers,
         private readonly AgentAuthorizationService $authorizations,
         private readonly DocumentService $documents,
+        private readonly CustomStrategyService $strategies,
     ) {}
 
     /**
@@ -111,6 +113,7 @@ class TransferPlanService
                     'plan_no' => $this->numbers->next(),
                     'status' => TransferPlanStatus::Planned,
                     'policy_version_id' => $policy->getKey(),
+                    'strategy_version_id' => $result['strategy_version_id'] ?? null,
                     'idempotency_key' => $key,
                     'request_hash' => $requestHash,
                     'result' => $result,
@@ -253,6 +256,7 @@ class TransferPlanService
             }
 
             $adjustedResult = $this->materializePlanFromAllocations($actor, $baseDemands, $policy);
+            $adjustedResult['strategy_version_id'] = $locked->strategy_version_id;
             TransferPlanAdjustment::query()->create([
                 'transfer_plan_id' => $locked->getKey(),
                 'actor_id' => $actor->getKey(),
@@ -325,6 +329,7 @@ class TransferPlanService
             }
 
             $freshResult = $this->materializePlanFromAllocations($actor, $baseDemands, $policy);
+            $freshResult['strategy_version_id'] = $locked->strategy_version_id;
             $warehouseQuantities = $this->warehouseQuantities($freshResult);
 
             foreach (array_keys($warehouseQuantities) as $warehouseId) {
@@ -405,6 +410,8 @@ class TransferPlanService
         $rules = $policy->rules;
         $maxSources = is_int($rules['max_sources_per_item'] ?? null) ? $rules['max_sources_per_item'] : null;
         $demandResults = [];
+        $usedStrategyVersionId = null;
+        $strategyFallbackReasons = [];
 
         foreach ($demands as $demand) {
             $targetId = (int) $demand['target_warehouse_id'];
@@ -539,6 +546,76 @@ class TransferPlanService
                     return $left['source_warehouse_id'] <=> $right['source_warehouse_id'];
                 });
 
+                $customCandidates = [];
+
+                foreach ($candidateSources as $candidateSource) {
+                    if (! $candidateSource['eligible']) {
+                        continue;
+                    }
+
+                    $customCandidates[] = [
+                        'source_warehouse_id' => (int) $candidateSource['source_warehouse_id'],
+                        'on_hand_quantity' => $candidateSource['on_hand_quantity'],
+                        'active_reserved_quantity' => $candidateSource['active_reserved_quantity'],
+                        'in_transit_outbound_quantity' => $candidateSource['in_transit_outbound_quantity'],
+                        'safety_stock_quantity' => $candidateSource['safety_stock_quantity'],
+                        'available_quantity' => $candidateSource['available_quantity'],
+                        'distance_km' => $candidateSource['distance_km'],
+                        'cost_per_unit' => $candidateSource['cost_per_unit'],
+                        'score' => $candidateSource['score'],
+                        'eligible' => true,
+                    ];
+                }
+
+                $decision = $this->strategies->runtimeDecision(StrategyType::CrossWarehousePlanning, [
+                    'target_warehouse_id' => $targetId,
+                    'item_id' => $itemId,
+                    'requested_quantity' => $requested,
+                    'policy_version_id' => $policy->getKey(),
+                ], $customCandidates);
+
+                if ($decision['strategy_version_id'] !== null) {
+                    $usedStrategyVersionId ??= (int) $decision['strategy_version_id'];
+                }
+
+                if ($decision['fallback_reason'] !== null) {
+                    $strategyFallbackReasons[] = (string) $decision['fallback_reason'];
+                }
+
+                $eligible = [];
+
+                foreach ($decision['selected'] as $selected) {
+                    $candidate = $customCandidates[$selected['index']];
+                    $sourceId = (int) $candidate['source_warehouse_id'];
+                    $route = $routeMap[$targetId][$sourceId] ?? null;
+
+                    if (! $route instanceof TransferRoute) {
+                        continue;
+                    }
+
+                    $eligible[] = [
+                        'source_warehouse_id' => $sourceId,
+                        'route' => $route,
+                        'score' => $candidate['score'],
+                    ];
+                }
+
+                $customExcluded = [];
+
+                foreach ($decision['excluded'] as $excludedItem) {
+                    $sourceId = (int) $customCandidates[$excludedItem['index']]['source_warehouse_id'];
+                    $customExcluded[$sourceId] = '自定义策略：'.$excludedItem['reason'];
+                }
+
+                foreach ($candidateSources as &$candidateSource) {
+                    if (isset($customExcluded[$candidateSource['source_warehouse_id']])) {
+                        $candidateSource['eligible'] = false;
+                        $candidateSource['reason'] = $customExcluded[$candidateSource['source_warehouse_id']];
+                    }
+                }
+
+                unset($candidateSource);
+
                 if ($toLocationId !== null) {
                     $remainingNeed = $effectiveNeed;
                     $usedSources = 0;
@@ -628,6 +705,9 @@ class TransferPlanService
             'demands' => $demandResults,
             'summary' => $this->summarize($demandResults),
             'notes' => '来源仓可调拨量 = 启用库位账面库存 - 有效预占 - 安全库存；在途调拨出库已从来源仓账面扣减，不重复扣减；目标仓在途入库计入已有供给。',
+            'strategy_version_id' => $usedStrategyVersionId,
+            'strategy_used_default' => $usedStrategyVersionId === null,
+            'strategy_fallback_reasons' => array_values(array_unique($strategyFallbackReasons)),
         ];
     }
 

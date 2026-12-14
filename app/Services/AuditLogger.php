@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\AgentAuthorization;
 use App\Models\AuditLog;
+use App\Models\CustomStrategyVersion;
 use App\Models\Document;
 use App\Models\InboundTask;
 use App\Models\InboundTaskManualItem;
@@ -69,6 +70,7 @@ class AuditLogger
         TransferPlan::class => 'transfer_plan',
         TransferPlanAdjustment::class => 'transfer_plan_adjustment',
         AgentAuthorization::class => 'agent_authorization',
+        CustomStrategyVersion::class => 'custom_strategy',
     ];
 
     /**

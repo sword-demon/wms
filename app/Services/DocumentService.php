@@ -5,7 +5,9 @@ namespace App\Services;
 use App\Enums\BusinessType;
 use App\Enums\DocumentStatus;
 use App\Enums\DocumentType;
+use App\Enums\StrategyType;
 use App\Exceptions\BusinessRuleException;
+use App\Models\CustomStrategyVersion;
 use App\Models\Document;
 use App\Models\DocumentLine;
 use App\Models\Item;
@@ -32,6 +34,7 @@ class DocumentService
         private readonly StockReservationService $reservations,
         private readonly InboundTaskService $inboundTasks,
         private readonly OutboundTaskService $outboundTasks,
+        private readonly CustomStrategyService $strategies,
     ) {}
 
     /**
@@ -130,11 +133,25 @@ class DocumentService
             return;
         }
 
+        $strategyVersionId = isset($decision['strategy_version_id'])
+            ? (int) $decision['strategy_version_id']
+            : $this->strategies->latestPublishedId(StrategyType::Recommendation);
+
+        if ($strategyVersionId !== null) {
+            $version = CustomStrategyVersion::query()->find($strategyVersionId);
+
+            if (! $version instanceof CustomStrategyVersion
+                || $version->strategy_type !== StrategyType::Recommendation) {
+                throw new BusinessRuleException('推荐决策引用的策略版本无效');
+            }
+        }
+
         RecommendationDecision::query()->create([
             'document_id' => $document->getKey(),
             'document_line_id' => $line->getKey(),
             'actor_id' => $actor->getKey(),
             'recommendation_type' => $decision['type'],
+            'strategy_version_id' => $strategyVersionId,
             'recommended' => $decision['recommended'],
             'selected' => $decision['selected'],
             'override_reason' => $decision['override_reason'] ?? null,

@@ -27,6 +27,7 @@ class InboundTaskResource extends JsonResource
             'origin' => $this->origin->value,
             'origin_label' => $this->origin->label(),
             'rule_version_id' => $this->rule_version_id,
+            'strategy_version_id' => $this->strategy_version_id,
             'group_key' => $this->group_key,
             'grouping' => $this->grouping,
             'idempotency_key' => $this->idempotency_key,

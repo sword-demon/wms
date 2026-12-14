@@ -23,6 +23,7 @@ class TransferPlanResource extends JsonResource
             'status' => $this->status->value,
             'status_label' => $this->status->label(),
             'policy_version_id' => $this->policy_version_id,
+            'strategy_version_id' => $this->strategy_version_id,
             'idempotency_key' => $this->idempotency_key,
             'result' => $this->result,
             'original_result' => $this->original_result,

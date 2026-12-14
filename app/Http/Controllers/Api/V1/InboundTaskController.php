@@ -127,6 +127,7 @@ class InboundTaskController extends Controller
                 $this->audit($request, 'inbound.task.aggregate', $task, [
                     'task_no' => $task->task_no,
                     'rule_version_id' => $task->rule_version_id,
+                    'strategy_version_id' => $task->strategy_version_id,
                     'origin' => $task->origin->value,
                     'planned_quantity' => $task->planned_quantity,
                 ]);
@@ -142,6 +143,9 @@ class InboundTaskController extends Controller
             'skipped_lines' => $result['skipped_lines'],
             'created_count' => count($tasks),
             'replayed' => $result['replayed'],
+            'strategy_version_id' => $result['strategy_version_id'] ?? null,
+            'strategy_used_default' => $result['strategy_used_default'],
+            'strategy_fallback_reason' => $result['strategy_fallback_reason'] ?? null,
         ], '入库任务聚合完成', ($tasks !== [] && ! $result['replayed']) ? 201 : 200);
     }
 
@@ -299,6 +303,9 @@ class InboundTaskController extends Controller
             'rule_version' => InboundTaskRuleVersionResource::make($suggestion['rule_version'])->resolve($request),
             'proposed_tasks' => $suggestion['proposed_tasks'],
             'assignment_suggestions' => $suggestion['assignment_suggestions'],
+            'strategy_version_id' => $suggestion['strategy_version_id'] ?? null,
+            'strategy_used_default' => $suggestion['strategy_used_default'],
+            'strategy_fallback_reason' => $suggestion['strategy_fallback_reason'] ?? null,
         ], '入库任务与分配建议');
     }
 

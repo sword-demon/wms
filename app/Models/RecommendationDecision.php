@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'document_line_id',
     'actor_id',
     'recommendation_type',
+    'strategy_version_id',
     'recommended',
     'selected',
     'override_reason',

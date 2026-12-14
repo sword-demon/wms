@@ -7,6 +7,7 @@ use App\Enums\DocumentType;
 use App\Enums\OutboundTaskStatus;
 use App\Enums\OutboundWaveStatus;
 use App\Enums\PickingStrategy;
+use App\Enums\StrategyType;
 use App\Exceptions\BusinessRuleException;
 use App\Models\Document;
 use App\Models\OutboundTask;
@@ -33,12 +34,13 @@ class OutboundWaveService
         private readonly OutboundWaveRuleService $rules,
         private readonly OutboundNumberService $numbers,
         private readonly OutboundPickingService $picking,
+        private readonly CustomStrategyService $strategies,
     ) {}
 
     /**
      * 只读预览：返回符合规则的任务和未入选原因。
      *
-     * @return array{rule_version: OutboundWaveRuleVersion, selected: Collection<int, OutboundTask>, excluded: list<array{task: OutboundTask, reason: string}>}
+     * @return array{rule_version: OutboundWaveRuleVersion, selected: Collection<int, OutboundTask>, excluded: list<array{task: OutboundTask, reason: string}>, strategy_version_id: int|null, strategy_used_default: bool, strategy_fallback_reason: string|null}
      */
     public function preview(User $actor, int $warehouseId, ?int $ruleVersionId = null): array
     {
@@ -51,6 +53,9 @@ class OutboundWaveService
             'rule_version' => $rule,
             'selected' => $evaluated['selected'],
             'excluded' => $evaluated['excluded'],
+            'strategy_version_id' => $evaluated['strategy_version_id'] ?? null,
+            'strategy_used_default' => $evaluated['strategy_used_default'],
+            'strategy_fallback_reason' => $evaluated['strategy_fallback_reason'] ?? null,
         ];
     }
 
@@ -151,6 +156,7 @@ class OutboundWaveService
                     'warehouse_id' => $warehouseId,
                     'status' => OutboundWaveStatus::Planned,
                     'rule_version_id' => $rule->getKey(),
+                    'strategy_version_id' => $evaluated['strategy_version_id'] ?? null,
                     'requested_rule_version_id' => $ruleVersionId,
                     'picking_strategy' => $strategy,
                     'request_hash' => $requestHash,
@@ -543,7 +549,7 @@ class OutboundWaveService
     }
 
     /**
-     * @return array{selected: Collection<int, OutboundTask>, excluded: list<array{task: OutboundTask, reason: string}>}
+     * @return array{selected: Collection<int, OutboundTask>, excluded: list<array{task: OutboundTask, reason: string}>, strategy_version_id: int|null, strategy_used_default: bool, strategy_fallback_reason: string|null}
      */
     private function evaluateCandidates(OutboundWaveRuleVersion $rule, int $warehouseId, bool $lock): array
     {
@@ -616,7 +622,61 @@ class OutboundWaveService
             $total = Quantity::add($total, (string) $task->planned_quantity);
         }
 
-        return ['selected' => $selected, 'excluded' => $excluded];
+        $candidates = [];
+
+        foreach ($selected as $index => $task) {
+            $document = $task->document;
+            $ageHours = $task->created_at === null
+                ? null
+                : round($task->created_at->diffInMinutes(now()) / 60, 3);
+            $candidates[] = [
+                'task_id' => (int) $task->getKey(),
+                'warehouse_id' => (int) $task->warehouse_id,
+                'priority' => (int) $task->priority,
+                'planned_quantity' => (string) $task->planned_quantity,
+                'item_id' => (int) $task->item_id,
+                'lot_id' => (int) $task->lot_id,
+                'location_id' => (int) $task->location_id,
+                'document_id' => (int) $task->document_id,
+                'biz_type' => $document->biz_type->value,
+                'partner_id' => $document->partner_id === null ? null : (int) $document->partner_id,
+                'age_hours' => $ageHours,
+                'current_wave_id' => $task->current_wave_id === null ? null : (int) $task->current_wave_id,
+            ];
+        }
+
+        $decision = $this->strategies->runtimeDecision(StrategyType::OutboundWave, [
+            'warehouse_id' => $warehouseId,
+            'rule_version_id' => $rule->getKey(),
+            'picking_strategy' => is_string($rule->rules['default_strategy'] ?? null)
+                ? $rule->rules['default_strategy']
+                : null,
+        ], $candidates);
+        $customSelected = new Collection;
+
+        foreach ($decision['selected'] as $item) {
+            $task = $selected->get($item['index']);
+
+            if ($task instanceof OutboundTask) {
+                $customSelected->push($task);
+            }
+        }
+
+        foreach ($decision['excluded'] as $item) {
+            $task = $selected->get($item['index']);
+
+            if ($task instanceof OutboundTask) {
+                $excluded[] = ['task' => $task, 'reason' => '自定义策略：'.$item['reason']];
+            }
+        }
+
+        return [
+            'selected' => $customSelected,
+            'excluded' => $excluded,
+            'strategy_version_id' => $decision['strategy_version_id'],
+            'strategy_used_default' => $decision['used_default'],
+            'strategy_fallback_reason' => $decision['fallback_reason'],
+        ];
     }
 
     private function requestHash(
