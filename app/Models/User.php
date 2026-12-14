@@ -23,10 +23,11 @@ use Laravel\Sanctum\HasApiTokens;
  * @property string|null $remember_token
  * @property int|null $role_id
  * @property bool $is_active
+ * @property bool $is_agent
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['name', 'email', 'password', 'role_id', 'is_active'])]
+#[Fillable(['name', 'email', 'password', 'role_id', 'is_active', 'is_agent'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -44,6 +45,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'is_agent' => 'boolean',
         ];
     }
 

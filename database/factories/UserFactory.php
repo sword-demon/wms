@@ -33,6 +33,7 @@ class UserFactory extends Factory
             'remember_token' => Str::random(10),
             'role_id' => null,
             'is_active' => true,
+            'is_agent' => false,
         ];
     }
 
@@ -64,6 +65,13 @@ class UserFactory extends Factory
     {
         return $this->state(fn (array $attributes): array => [
             'is_active' => false,
+        ]);
+    }
+
+    public function agent(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'is_agent' => true,
         ]);
     }
 }

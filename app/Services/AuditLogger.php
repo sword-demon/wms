@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AgentAuthorization;
 use App\Models\AuditLog;
 use App\Models\Document;
 use App\Models\InboundTask;
@@ -17,7 +18,12 @@ use App\Models\OutboundWaveDecision;
 use App\Models\OutboundWaveRuleVersion;
 use App\Models\Partner;
 use App\Models\Role;
+use App\Models\SafetyStock;
 use App\Models\SystemParam;
+use App\Models\TransferPlan;
+use App\Models\TransferPlanAdjustment;
+use App\Models\TransferPlanPolicyVersion;
+use App\Models\TransferRoute;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Models\Zone;
@@ -57,6 +63,12 @@ class AuditLogger
         OutboundWaveRuleVersion::class => 'outbound_wave_rule',
         OutboundWaveDecision::class => 'outbound_wave_decision',
         OutboundTaskManualItem::class => 'outbound_task_manual_item',
+        SafetyStock::class => 'safety_stock',
+        TransferRoute::class => 'transfer_route',
+        TransferPlanPolicyVersion::class => 'transfer_plan_policy',
+        TransferPlan::class => 'transfer_plan',
+        TransferPlanAdjustment::class => 'transfer_plan_adjustment',
+        AgentAuthorization::class => 'agent_authorization',
     ];
 
     /**

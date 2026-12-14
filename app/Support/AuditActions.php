@@ -35,6 +35,11 @@ final class AuditActions
         'task' => '作业任务',
         'rule' => '规则',
         'wave' => '出库波次',
+        'plan' => '跨仓计划',
+        'plan_policy' => '跨仓规划策略',
+        'route' => '跨仓路线',
+        'safety_stock' => '安全库存',
+        'agent_authorization' => 'Agent 授权',
     ];
 
     /**
@@ -70,6 +75,9 @@ final class AuditActions
         'ship' => '发货',
         'resolve' => '处理',
         'resume_pick' => '恢复拣货',
+        'confirm' => '确认',
+        'adjust' => '调整',
+        'grant' => '授予',
     ];
 
     /**
@@ -79,6 +87,8 @@ final class AuditActions
      */
     private const OVERRIDES = [
         'document.stocktake.count' => '录入实盘数量',
+        'system.agent_authorization.grant' => '授予 Agent 授权',
+        'system.agent_authorization.revoke' => '撤销 Agent 授权',
     ];
 
     /**

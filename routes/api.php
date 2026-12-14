@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AgentAuthorizationController;
 use App\Http\Controllers\Api\V1\AuditLogController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DashboardController;
@@ -27,6 +28,8 @@ use App\Http\Controllers\Api\V1\StockReservationController;
 use App\Http\Controllers\Api\V1\StocktakeController;
 use App\Http\Controllers\Api\V1\TokenController;
 use App\Http\Controllers\Api\V1\TransferController;
+use App\Http\Controllers\Api\V1\TransferPlanController;
+use App\Http\Controllers\Api\V1\TransferPlanningConfigController;
 use App\Http\Controllers\Api\V1\UserController;
 use App\Http\Controllers\Api\V1\WarehouseController;
 use App\Http\Controllers\Api\V1\ZoneController;
@@ -119,6 +122,30 @@ Route::prefix('v1')->group(function (): void {
         Route::post('transfers', [TransferController::class, 'store']);
         Route::post('transfers/{document}/approve', [TransferController::class, 'approve']);
         Route::post('transfers/{document}/void', [TransferController::class, 'void']);
+
+        // 跨仓调度：配置、建议、人工调整与确认生成调拨单
+        Route::get('transfer-planning/config', [TransferPlanningConfigController::class, 'index'])
+            ->middleware('permission:stock.transfer.plan.view');
+        Route::put('safety-stocks', [TransferPlanningConfigController::class, 'upsertSafetyStock'])
+            ->middleware('permission:stock.transfer.plan.manage');
+        Route::put('transfer-routes', [TransferPlanningConfigController::class, 'upsertRoute'])
+            ->middleware('permission:stock.transfer.plan.manage');
+        Route::post('transfer-plan-policies', [TransferPlanningConfigController::class, 'publishPolicy'])
+            ->middleware('permission:stock.transfer.plan.manage');
+        Route::post('transfer-plans/preview', [TransferPlanController::class, 'preview'])
+            ->middleware('permission:stock.transfer.plan.view');
+        Route::get('transfer-plans', [TransferPlanController::class, 'index'])
+            ->middleware('permission:stock.transfer.plan.view');
+        Route::post('transfer-plans', [TransferPlanController::class, 'store'])
+            ->middleware('permission:stock.transfer.plan.create');
+        Route::get('transfer-plans/{plan}', [TransferPlanController::class, 'show'])
+            ->middleware('permission:stock.transfer.plan.view')
+            ->whereNumber('plan');
+        Route::post('transfer-plans/{plan}/adjust', [TransferPlanController::class, 'adjust'])
+            ->middleware('permission:stock.transfer.plan.adjust')
+            ->whereNumber('plan');
+        Route::post('transfer-plans/{plan}/confirm', [TransferPlanController::class, 'confirm'])
+            ->whereNumber('plan');
 
         // 入库作业任务：聚合/拆分、分配、进度与取消
         Route::get('inbound-task-rules', [InboundTaskRuleController::class, 'index'])->middleware('permission:inbound.task.view');
@@ -218,6 +245,13 @@ Route::prefix('v1')->group(function (): void {
         Route::get('permissions', [RoleController::class, 'permissions'])->middleware('permission:system.role.view');
 
         Route::get('audit-logs', [AuditLogController::class, 'index'])->middleware('permission:system.audit.view');
+        Route::get('agent-authorizations', [AgentAuthorizationController::class, 'index'])
+            ->middleware('permission:system.agent.authorization.view');
+        Route::post('agent-authorizations', [AgentAuthorizationController::class, 'store'])
+            ->middleware('permission:system.agent.authorization.manage');
+        Route::post('agent-authorizations/{authorization}/revoke', [AgentAuthorizationController::class, 'revoke'])
+            ->middleware('permission:system.agent.authorization.manage')
+            ->whereNumber('authorization');
 
         // 参数值对所有登录用户可读（前端按参数调整分页与提示），只有管理员能改
         Route::get('params', [ParamController::class, 'index']);
