@@ -11,6 +11,7 @@ use App\Models\DocumentLine;
 use App\Models\Item;
 use App\Models\Location;
 use App\Models\Lot;
+use App\Models\RecommendationDecision;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Support\Quantity;
@@ -59,8 +60,9 @@ class DocumentService
                 'created_by' => $actor->getKey(),
             ]);
 
-            foreach ($this->prepareLines($type, $warehouse, $targetWarehouse, $data['lines']) as $line) {
-                $document->lines()->create($line);
+            foreach ($this->prepareLines($type, $warehouse, $targetWarehouse, $data['lines']) as $index => $line) {
+                $createdLine = $document->lines()->create($line);
+                $this->recordRecommendationDecision($actor, $document, $createdLine, $data['lines'][$index]['recommendation_decision'] ?? null);
             }
 
             return $document->load('lines');
@@ -83,7 +85,7 @@ class DocumentService
         $type = $document->doc_type;
         $this->assertWarehouseAccess($actor, $type, $data);
 
-        return DB::transaction(function () use ($document, $data, $type): Document {
+        return DB::transaction(function () use ($actor, $document, $data, $type): Document {
             $locked = Document::query()->whereKey($document->getKey())->lockForUpdate()->firstOrFail();
 
             if (! $locked->isEditable()) {
@@ -109,12 +111,32 @@ class DocumentService
 
             $locked->lines()->delete();
 
-            foreach ($this->prepareLines($type, $warehouse, $targetWarehouse, $data['lines']) as $line) {
-                $locked->lines()->create($line);
+            foreach ($this->prepareLines($type, $warehouse, $targetWarehouse, $data['lines']) as $index => $line) {
+                $createdLine = $locked->lines()->create($line);
+                $this->recordRecommendationDecision($actor, $locked, $createdLine, $data['lines'][$index]['recommendation_decision'] ?? null);
             }
 
             return $locked->load('lines');
         });
+    }
+
+    /** @param array<string, mixed>|null $decision */
+    private function recordRecommendationDecision(User $actor, Document $document, DocumentLine $line, ?array $decision): void
+    {
+        if ($decision === null) {
+            return;
+        }
+
+        RecommendationDecision::query()->create([
+            'document_id' => $document->getKey(),
+            'document_line_id' => $line->getKey(),
+            'actor_id' => $actor->getKey(),
+            'recommendation_type' => $decision['type'],
+            'recommended' => $decision['recommended'],
+            'selected' => $decision['selected'],
+            'override_reason' => $decision['override_reason'] ?? null,
+            'created_at' => now(),
+        ]);
     }
 
     /**

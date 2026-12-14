@@ -204,6 +204,15 @@ export interface DocumentLine {
     snapshot_quantity: string | null;
     counted_quantity: string | null;
     remark: string | null;
+    recommendation_decisions?: Array<{
+        id: number;
+        type: 'location' | 'lot';
+        recommended: Record<string, number | string | null>;
+        selected: Record<string, number | string | null>;
+        actor_id: number;
+        override_reason: string | null;
+        created_at: string;
+    }>;
     reservations?: Array<{ id: number; quantity: string; status: string; expires_at: string }>;
     item?: Item | null;
     lot?: Lot | null;
@@ -258,6 +267,16 @@ export interface Document {
     source_document?: { id: number; doc_no: string; doc_type: DocumentType } | null;
     generated_documents?: DocumentChild[];
     lines?: DocumentLine[];
+    recommendation_decisions?: Array<{
+        id: number;
+        document_line_id: number | null;
+        type: 'location' | 'lot';
+        recommended: Record<string, number | string | null>;
+        selected: Record<string, number | string | null>;
+        actor_id: number;
+        override_reason: string | null;
+        created_at: string;
+    }>;
 }
 
 export interface StockBalance {
@@ -323,6 +342,8 @@ export interface StockReservation {
 }
 
 export interface OutboundSuggestionResult {
+    strategy: string;
+    explanation: string;
     requested_quantity: string | null;
     shortage: string | null;
     rows: OutboundSuggestionRow[];

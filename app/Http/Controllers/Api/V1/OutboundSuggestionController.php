@@ -122,6 +122,8 @@ class OutboundSuggestionController extends Controller
         });
 
         return ApiResponse::success([
+            'strategy' => 'near_expiry_then_inbound_time',
+            'explanation' => '按近效期优先、入库时间优先排序；停用库位、无库存及可用量为零的候选已过滤。',
             'requested_quantity' => $requested,
             'shortage' => $remaining,
             'rows' => $suggestions->all(),

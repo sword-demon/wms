@@ -88,6 +88,17 @@ class DocumentResource extends JsonResource
                     ])
                     ->all(),
             ),
+            'recommendation_decisions' => $this->whenLoaded('recommendationDecisions', fn (): array => $this->recommendationDecisions
+                ->map(fn ($decision): array => [
+                    'id' => $decision->id,
+                    'document_line_id' => $decision->document_line_id,
+                    'type' => $decision->recommendation_type,
+                    'recommended' => $decision->recommended,
+                    'selected' => $decision->selected,
+                    'actor_id' => $decision->actor_id,
+                    'override_reason' => $decision->override_reason,
+                    'created_at' => $decision->created_at,
+                ])->all()),
             'lines' => $this->whenLoaded(
                 'lines',
                 fn (): array => $this->lines

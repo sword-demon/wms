@@ -203,4 +203,78 @@ class ReservationApiTest extends TestCase
         $this->assertSame('released', StockReservation::query()->findOrFail($reservationId)->status);
         $this->assertDatabaseCount('stock_reservations', 1);
     }
+
+    public function test_document_update_persists_recommendation_and_manual_override_audit(): void
+    {
+        $warehouse = Warehouse::factory()->create();
+        $location = Location::factory()->for($warehouse)->create();
+        $otherLocation = Location::factory()->for($warehouse)->create();
+        $item = Item::factory()->create();
+        $lot = Lot::factory()->for($item)->create();
+        $document = Document::factory()->outbound()->create(['warehouse_id' => $warehouse->id]);
+        DocumentLine::factory()->for($document)->create([
+            'item_id' => $item->id,
+            'lot_id' => $lot->id,
+            'location_id' => $location->id,
+            'quantity' => '2',
+        ]);
+        $actor = $this->userWithPermissions(['outbound.order.view', 'outbound.order.update'], [$warehouse->id]);
+        Sanctum::actingAs($actor);
+
+        $this->putJson("/api/v1/documents/{$document->id}", [
+            'biz_type' => 'sales_outbound',
+            'warehouse_id' => $warehouse->id,
+            'lines' => [[
+                'item_id' => $item->id,
+                'lot_id' => $lot->id,
+                'location_id' => $otherLocation->id,
+                'quantity' => '2',
+                'recommendation_decision' => [
+                    'type' => 'lot',
+                    'recommended' => ['lot_id' => $lot->id, 'location_id' => $location->id, 'quantity' => '2'],
+                    'selected' => ['lot_id' => $lot->id, 'location_id' => $otherLocation->id, 'quantity' => '2'],
+                    'override_reason' => '现场货架暂不可用',
+                ],
+            ]],
+        ])->assertOk()
+            ->assertJsonPath('data.document.recommendation_decisions.0.actor_id', $actor->id)
+            ->assertJsonPath('data.document.recommendation_decisions.0.override_reason', '现场货架暂不可用');
+
+        $this->assertDatabaseHas('recommendation_decisions', [
+            'document_id' => $document->id,
+            'actor_id' => $actor->id,
+            'recommendation_type' => 'lot',
+            'override_reason' => '现场货架暂不可用',
+        ]);
+
+        $this->putJson("/api/v1/documents/{$document->id}", [
+            'biz_type' => 'sales_outbound',
+            'warehouse_id' => $warehouse->id,
+            'lines' => [[
+                'item_id' => $item->id,
+                'lot_id' => $lot->id,
+                'location_id' => $otherLocation->id,
+                'quantity' => '2',
+            ]],
+        ])->assertOk()
+            ->assertJsonCount(1, 'data.document.recommendation_decisions')
+            ->assertJsonPath('data.document.recommendation_decisions.0.recommended.location_id', $location->id)
+            ->assertJsonPath('data.document.recommendation_decisions.0.selected.location_id', $otherLocation->id);
+
+        $this->putJson("/api/v1/documents/{$document->id}", [
+            'biz_type' => 'sales_outbound',
+            'warehouse_id' => $warehouse->id,
+            'lines' => [[
+                'item_id' => $item->id,
+                'lot_id' => $lot->id,
+                'location_id' => $location->id,
+                'quantity' => '2',
+                'recommendation_decision' => [
+                    'type' => 'lot',
+                    'recommended' => ['lot_id' => $lot->id, 'location_id' => $otherLocation->id, 'quantity' => '2'],
+                    'selected' => ['lot_id' => $lot->id, 'location_id' => $location->id, 'quantity' => '2'],
+                ],
+            ]],
+        ])->assertUnprocessable()->assertJsonValidationErrors(['lines.0.recommendation_decision.override_reason']);
+    }
 }

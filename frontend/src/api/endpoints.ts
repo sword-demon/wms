@@ -192,6 +192,12 @@ export interface DocumentLinePayload {
     to_location_id?: number | null;
     quantity: string | number;
     remark?: string | null;
+    recommendation_decision?: {
+        type: 'location' | 'lot';
+        recommended: Record<string, number | string | null>;
+        selected: Record<string, number | string | null>;
+        override_reason?: string;
+    };
 }
 
 export interface DocumentPayload {

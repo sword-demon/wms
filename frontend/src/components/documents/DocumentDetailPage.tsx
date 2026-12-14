@@ -334,6 +334,25 @@ export function DocumentDetailPage({ config, documentId }: DocumentDetailPagePro
                 />
             </Card>
 
+            {(document?.recommendation_decisions?.length ?? 0) > 0 && (
+                <Card title="推荐与人工覆盖记录">
+                    <Table
+                        rowKey="id"
+                        size="small"
+                        pagination={false}
+                        dataSource={document?.recommendation_decisions ?? []}
+                        columns={[
+                            { title: '类型', dataIndex: 'type', key: 'type', render: (value: string) => value === 'lot' ? '批次/库位' : '库位' },
+                            { title: '原推荐', key: 'recommended', render: (_, row) => JSON.stringify(row.recommended) },
+                            { title: '最终选择', key: 'selected', render: (_, row) => JSON.stringify(row.selected) },
+                            { title: '覆盖原因', dataIndex: 'override_reason', key: 'override_reason', render: (value: string | null) => value ?? '未覆盖' },
+                            { title: '操作人 ID', dataIndex: 'actor_id', key: 'actor_id' },
+                            { title: '时间', dataIndex: 'created_at', key: 'created_at', render: formatDateTime },
+                        ]}
+                    />
+                </Card>
+            )}
+
             {document && document.generated_documents && document.generated_documents.length > 0 && (
                 <Card title="生成的子单据">
                     <Table

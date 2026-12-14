@@ -33,6 +33,9 @@ class LocationRecommendationController extends Controller
         $rows = $mode === 'outbound' && isset($validated['item_id'])
             ? $recommendations->outbound($warehouseId, (int) $validated['item_id'], (string) ($validated['quantity'] ?? '0.001'))
             : $recommendations->inbound($warehouseId);
+        $defaultExcludedReason = $mode === 'outbound'
+            ? '候选商品/批次没有达到请求数量的可分配量，或对应库位已停用'
+            : null;
 
         return ApiResponse::success([
             'rows' => $rows->map(fn ($location): array => [
@@ -40,6 +43,7 @@ class LocationRecommendationController extends Controller
                 'location_code' => $location->code,
                 'available_quantity' => $location->getAttribute('available_quantity'),
                 'excluded_reason' => null,
+                'filtering_policy' => $defaultExcludedReason,
                 'strategy' => $mode === 'outbound' ? 'available_quantity_then_location_code' : 'location_code',
             ])->all(),
         ]);

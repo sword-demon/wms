@@ -51,6 +51,15 @@ interface LineForm {
     to_location_id?: number;
     quantity?: string;
     remark?: string;
+    recommendationDecision?: {
+        id?: number;
+        type: 'location' | 'lot';
+        recommended: Record<string, number | string | null>;
+        selected: Record<string, number | string | null>;
+        override_reason?: string;
+    };
+    recommendationReason?: string;
+    recommendationDecisionDirty?: boolean;
 }
 
 /**
@@ -120,6 +129,23 @@ export function DocumentFormPage({ config, documentId }: DocumentFormPageProps) 
 
                 setLines(
                     (document.lines ?? []).map((line) => ({
+                        ...(() => {
+                            const latestDecision = (document.recommendation_decisions ?? [])
+                                .filter((decision) => decision.document_line_id === line.id)
+                                .at(-1);
+
+                            return {
+                                recommendationDecision: latestDecision ? {
+                                    id: latestDecision.id,
+                                    type: latestDecision.type,
+                                    recommended: latestDecision.recommended,
+                                    selected: { ...latestDecision.selected },
+                                    override_reason: latestDecision.override_reason ?? undefined,
+                                } : undefined,
+                                recommendationReason: latestDecision?.override_reason ?? undefined,
+                                recommendationDecisionDirty: false,
+                            };
+                        })(),
                         key: `line-${line.id}`,
                         item_id: line.item_id,
                         lot_no: line.lot?.lot_no,
@@ -188,6 +214,18 @@ export function DocumentFormPage({ config, documentId }: DocumentFormPageProps) 
                 continue;
             }
 
+            const recommendation = line.recommendationDecision?.recommended;
+            const selected = line.recommendationDecision?.selected;
+            const hasRecommendationOverride = recommendation !== undefined && selected !== undefined
+                && (recommendation.lot_id !== selected.lot_id
+                    || recommendation.location_id !== selected.location_id
+                    || String(recommendation.quantity ?? '') !== String(selected.quantity ?? ''));
+
+            if (hasRecommendationOverride && !line.recommendationReason?.trim()) {
+                errors[line.key] = '覆盖推荐结果时请填写原因';
+                continue;
+            }
+
             if (config.lotMode === 'input') {
                 if (!line.lot_no) {
                     errors[line.key] = '请填写批号';
@@ -236,6 +274,13 @@ export function DocumentFormPage({ config, documentId }: DocumentFormPageProps) 
                         : null,
                     expiry_date: line.expiry_date ? line.expiry_date.format('YYYY-MM-DD') : null,
                     location_id: line.location_id as number,
+                    ...(line.recommendationDecision && line.recommendationDecisionDirty ? {
+                        recommendation_decision: {
+                            ...line.recommendationDecision,
+                            selected: { location_id: line.location_id as number } as Record<string, number | string | null>,
+                            override_reason: line.recommendationReason,
+                        },
+                    } : {}),
                 };
             }
 
@@ -246,6 +291,17 @@ export function DocumentFormPage({ config, documentId }: DocumentFormPageProps) 
                 lot_id: lotId,
                 location_id: locationId,
                 to_location_id: line.to_location_id ?? null,
+                ...(line.recommendationDecision && line.recommendationDecisionDirty ? {
+                    recommendation_decision: {
+                        ...line.recommendationDecision,
+                        selected: {
+                            lot_id: lotId,
+                            location_id: locationId,
+                            quantity: line.quantity as string,
+                        } as Record<string, number | string | null>,
+                        override_reason: line.recommendationReason,
+                    },
+                } : {}),
             };
         });
 
@@ -487,7 +543,16 @@ export function DocumentFormPage({ config, documentId }: DocumentFormPageProps) 
                                                 loading={sourceLocations.loading}
                                                 value={line.location_id}
                                                 onChange={(value) =>
-                                                    updateLine(line.key, { location_id: value })
+                                                    updateLine(line.key, {
+                                                        location_id: value,
+                                                        ...(line.recommendationDecision ? {
+                                                            recommendationDecision: {
+                                                                ...line.recommendationDecision,
+                                                                selected: { location_id: value },
+                                                            },
+                                                            recommendationDecisionDirty: true,
+                                                        } : {}),
+                                                    })
                                                 }
                                             />
                                         </Form.Item>
@@ -500,7 +565,15 @@ export function DocumentFormPage({ config, documentId }: DocumentFormPageProps) 
                                                     });
                                                     const recommendation = result.rows[0];
                                                     if (recommendation) {
-                                                        updateLine(line.key, { location_id: recommendation.location_id });
+                                                        updateLine(line.key, {
+                                                            location_id: recommendation.location_id,
+                                                            recommendationDecision: {
+                                                                type: 'location',
+                                                                recommended: { location_id: recommendation.location_id },
+                                                                selected: { location_id: recommendation.location_id },
+                                                            },
+                                                            recommendationDecisionDirty: true,
+                                                        });
                                                         message.success(`已推荐库位 ${recommendation.location_code}`);
                                                     } else {
                                                         message.warning('当前没有符合条件的启用库位');
@@ -510,6 +583,10 @@ export function DocumentFormPage({ config, documentId }: DocumentFormPageProps) 
                                                 }
                                             }}>推荐上架库位</Button>
                                         )}
+                                        {line.recommendationDecision?.type === 'location'
+                                            && line.recommendationDecision.recommended.location_id !== line.recommendationDecision.selected.location_id
+                                            && <Input placeholder="请说明覆盖库位推荐的原因" value={line.recommendationReason}
+                                                onChange={(event) => updateLine(line.key, { recommendationReason: event.target.value })} />}
                                         <Form.Item label="生产日期">
                                             <DatePicker
                                                 style={{ width: '100%' }}
@@ -543,6 +620,20 @@ export function DocumentFormPage({ config, documentId }: DocumentFormPageProps) 
                                                             updateLine(line.key, {
                                                                 stock_key: `${row.lot_id}:${row.location_id}`,
                                                                 quantity: row.suggested_quantity,
+                                                                recommendationDecision: {
+                                                                    type: 'lot',
+                                                                    recommended: {
+                                                                        lot_id: row.lot_id,
+                                                                        location_id: row.location_id,
+                                                                        quantity: row.suggested_quantity,
+                                                                    },
+                                                                    selected: {
+                                                                        lot_id: row.lot_id,
+                                                                        location_id: row.location_id,
+                                                                        quantity: row.suggested_quantity,
+                                                                    },
+                                                                },
+                                                                recommendationDecisionDirty: true,
                                                             })
                                                         }
                                                     />
@@ -554,10 +645,28 @@ export function DocumentFormPage({ config, documentId }: DocumentFormPageProps) 
                                                 itemId={line.item_id}
                                                 value={line.stock_key}
                                                 onChange={(value) =>
-                                                    updateLine(line.key, { stock_key: value })
+                                                    updateLine(line.key, {
+                                                        stock_key: value,
+                                                        ...(line.recommendationDecision ? {
+                                                            recommendationDecision: {
+                                                                ...line.recommendationDecision,
+                                                                selected: {
+                                                                    lot_id: Number(value.split(':')[0]),
+                                                                    location_id: Number(value.split(':')[1]),
+                                                                    quantity: line.quantity ?? null,
+                                                                },
+                                                            },
+                                                            recommendationDecisionDirty: true,
+                                                        } : {}),
+                                                    })
                                                 }
                                             />
                                         </Form.Item>
+                                        {line.recommendationDecision?.type === 'lot'
+                                            && (line.recommendationDecision.recommended.lot_id !== line.recommendationDecision.selected.lot_id
+                                                || line.recommendationDecision.recommended.location_id !== line.recommendationDecision.selected.location_id)
+                                            && <Input placeholder="请说明覆盖批次/库位推荐的原因" value={line.recommendationReason}
+                                                onChange={(event) => updateLine(line.key, { recommendationReason: event.target.value })} />}
 
                                         {(config.docType === 'move' || config.docType === 'transfer') && (
                                             <Form.Item label="目标库位" required>
@@ -585,7 +694,19 @@ export function DocumentFormPage({ config, documentId }: DocumentFormPageProps) 
                                         placeholder="请输入数量"
                                         value={line.quantity}
                                         onChange={(value) =>
-                                            updateLine(line.key, { quantity: value ?? undefined })
+                                            updateLine(line.key, {
+                                                quantity: value ?? undefined,
+                                                ...(line.recommendationDecision ? {
+                                                    recommendationDecision: {
+                                                        ...line.recommendationDecision,
+                                                        selected: {
+                                                            ...line.recommendationDecision.selected,
+                                                            quantity: value ?? null,
+                                                        },
+                                                    },
+                                                    recommendationDecisionDirty: true,
+                                                } : {}),
+                                            })
                                         }
                                     />
                                 </Form.Item>
@@ -655,6 +776,8 @@ function SuggestionButton({ warehouseId, itemId, onApply }: SuggestionButtonProp
                     }
 
                     onApply(row);
+                    message.info(result.explanation);
+                    message.info('排序依据：近效期优先，其次按入库时间；停用库位及无可用量候选已过滤');
 
                     if (result.shortage && Number(result.shortage) > 0) {
                         message.warning(`库存不足，还差 ${result.shortage}`);
