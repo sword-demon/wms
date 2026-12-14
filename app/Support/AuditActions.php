@@ -63,6 +63,13 @@ final class AuditActions
         'generate' => '生成',
         'release' => '释放',
         'override' => '人工覆盖',
+        'claim' => '领取',
+        'pick' => '记录拣货',
+        'short' => '登记短拣',
+        'review' => '复核',
+        'ship' => '发货',
+        'resolve' => '处理',
+        'resume_pick' => '恢复拣货',
     ];
 
     /**

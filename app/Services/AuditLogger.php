@@ -11,6 +11,7 @@ use App\Models\Item;
 use App\Models\ItemCategory;
 use App\Models\Location;
 use App\Models\OutboundTask;
+use App\Models\OutboundTaskManualItem;
 use App\Models\OutboundWave;
 use App\Models\OutboundWaveDecision;
 use App\Models\OutboundWaveRuleVersion;
@@ -55,6 +56,7 @@ class AuditLogger
         OutboundWave::class => 'outbound_wave',
         OutboundWaveRuleVersion::class => 'outbound_wave_rule',
         OutboundWaveDecision::class => 'outbound_wave_decision',
+        OutboundTaskManualItem::class => 'outbound_task_manual_item',
     ];
 
     /**

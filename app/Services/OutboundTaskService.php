@@ -9,6 +9,7 @@ use App\Exceptions\BusinessRuleException;
 use App\Models\Document;
 use App\Models\DocumentLine;
 use App\Models\OutboundTask;
+use App\Models\OutboundTaskEvent;
 use App\Models\StockReservation;
 use App\Models\User;
 use App\Support\Quantity;
@@ -95,11 +96,7 @@ class OutboundTaskService
 
                 $existingActive = $existingTasks->first(
                     static fn (OutboundTask $task): bool => $task->stock_reservation_id === $reservation->getKey()
-                        && in_array($task->status, [
-                            OutboundTaskStatus::Pending,
-                            OutboundTaskStatus::Waved,
-                            OutboundTaskStatus::Released,
-                        ], true),
+                        && ! $task->status->isTerminal(),
                 );
 
                 if ($existingActive !== null) {
@@ -148,10 +145,9 @@ class OutboundTaskService
             foreach ($reservations as $reservation) {
                 $existing = OutboundTask::query()
                     ->where('stock_reservation_id', $reservation->getKey())
-                    ->whereIn('status', [
-                        OutboundTaskStatus::Pending->value,
-                        OutboundTaskStatus::Waved->value,
-                        OutboundTaskStatus::Released->value,
+                    ->whereNotIn('status', [
+                        OutboundTaskStatus::Completed->value,
+                        OutboundTaskStatus::Cancelled->value,
                     ])
                     ->first();
 
@@ -185,27 +181,65 @@ class OutboundTaskService
      */
     public function cancelForDocument(int $documentId, User $actor, string $reason): int
     {
-        return DB::transaction(function () use ($documentId): int {
+        return DB::transaction(function () use ($documentId, $actor, $reason): int {
             $tasks = OutboundTask::query()
                 ->where('document_id', $documentId)
-                ->whereIn('status', [
-                    OutboundTaskStatus::Pending->value,
-                    OutboundTaskStatus::Waved->value,
-                    OutboundTaskStatus::Released->value,
+                ->whereNotIn('status', [
+                    OutboundTaskStatus::Completed->value,
+                    OutboundTaskStatus::Cancelled->value,
                 ])
                 ->orderBy('id')
                 ->lockForUpdate()
                 ->get();
 
             foreach ($tasks as $task) {
+                $statusBefore = $task->status;
+                $remainingBefore = (string) $task->remaining_quantity;
+                $cancelledAfter = Quantity::add((string) $task->cancelled_quantity, $remainingBefore);
                 $task->update([
                     'status' => OutboundTaskStatus::Cancelled,
                     'current_wave_id' => null,
+                    'cancelled_quantity' => $cancelledAfter,
+                    'remaining_quantity' => '0.000',
+                    'cancelled_by' => $actor->getKey(),
+                    'cancelled_at' => now(),
+                    'cancel_reason' => $reason,
+                ]);
+
+                OutboundTaskEvent::query()->create([
+                    'outbound_task_id' => $task->getKey(),
+                    'event_type' => 'cancelled',
+                    'quantity' => $remainingBefore,
+                    'actor_id' => $actor->getKey(),
+                    'actor_type' => 'user',
+                    'idempotency_key' => null,
+                    'payload' => [
+                        'scope' => 'source_document',
+                        'source_document_id' => $documentId,
+                        'reason' => $reason,
+                        'status_before' => $statusBefore->value,
+                        'status_after' => OutboundTaskStatus::Cancelled->value,
+                        'picked_quantity' => (string) $task->picked_quantity,
+                        'short_quantity' => (string) $task->short_quantity,
+                        'cancelled_quantity_after' => $cancelledAfter,
+                    ],
+                    'created_at' => now(),
                 ]);
             }
 
             return $tasks->count();
         }, attempts: 3);
+    }
+
+    public function hasOpenTasksForDocument(int $documentId): bool
+    {
+        return OutboundTask::query()
+            ->where('document_id', $documentId)
+            ->whereNotIn('status', [
+                OutboundTaskStatus::Completed->value,
+                OutboundTaskStatus::Cancelled->value,
+            ])
+            ->exists();
     }
 
     private function persistTask(
@@ -227,6 +261,10 @@ class OutboundTaskService
             'location_id' => $line->location_id,
             'priority' => $priority,
             'planned_quantity' => (string) $reservation->quantity,
+            'picked_quantity' => '0.000',
+            'short_quantity' => '0.000',
+            'cancelled_quantity' => '0.000',
+            'remaining_quantity' => (string) $reservation->quantity,
             'status' => OutboundTaskStatus::Pending,
             'current_wave_id' => null,
             'idempotency_key' => $idempotencyKey,

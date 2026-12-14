@@ -145,9 +145,9 @@ class DocumentService
     /**
      * 审核：按单据类型写入或扣减库存，并生成调拨子单据。
      */
-    public function approve(User $actor, Document $document): Document
+    public function approve(User $actor, Document $document, bool $fromPicking = false): Document
     {
-        return DB::transaction(function () use ($actor, $document): Document {
+        return DB::transaction(function () use ($actor, $document, $fromPicking): Document {
             $locked = Document::query()->whereKey($document->getKey())->lockForUpdate()->firstOrFail();
 
             if ($locked->status !== DocumentStatus::Draft) {
@@ -162,9 +162,18 @@ class DocumentService
 
             $this->assertLinesBelongToWarehouse($locked, $lines);
 
+            if ($locked->doc_type === DocumentType::Outbound
+                && ! $fromPicking
+                && $this->outboundTasks->hasOpenTasksForDocument($locked->getKey())) {
+                throw new BusinessRuleException('该出库单已生成出库任务，请通过拣货复核与发货流程审核');
+            }
+
             if ($locked->doc_type === DocumentType::Outbound) {
                 $this->reservations->resolveForDocument($locked->getKey(), 'consumed');
-                $this->outboundTasks->cancelForDocument($locked->getKey(), $actor, 'source_document_approved');
+
+                if (! $fromPicking) {
+                    $this->outboundTasks->cancelForDocument($locked->getKey(), $actor, 'source_document_approved');
+                }
             }
 
             match ($locked->doc_type) {

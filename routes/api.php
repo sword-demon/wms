@@ -145,10 +145,35 @@ Route::prefix('v1')->group(function (): void {
         Route::get('outbound-wave-rules', [OutboundWaveRuleController::class, 'index'])->middleware('permission:outbound.wave.view');
         Route::post('outbound-wave-rules', [OutboundWaveRuleController::class, 'store'])->middleware('permission:outbound.wave.rule.manage');
         Route::get('outbound-tasks', [OutboundTaskController::class, 'index'])->middleware('permission:outbound.task.view');
+        Route::get('outbound-tasks/manual-queue', [OutboundTaskController::class, 'manualQueue'])->middleware('permission:outbound.picking.manage');
+        Route::post('outbound-tasks/manual-queue/{item}/resolve', [OutboundTaskController::class, 'manualResolve'])
+            ->middleware('permission:outbound.picking.manage')
+            ->whereNumber('item');
         Route::post('outbound-tasks/generate', [OutboundTaskController::class, 'generate'])->middleware('permission:outbound.task.create');
         Route::post('outbound-tasks', [OutboundTaskController::class, 'store'])->middleware('permission:outbound.task.create');
         Route::get('outbound-tasks/{task}', [OutboundTaskController::class, 'show'])
             ->middleware('permission:outbound.task.view')
+            ->whereNumber('task');
+        Route::post('outbound-tasks/{task}/claim', [OutboundTaskController::class, 'claim'])
+            ->middleware('permission:outbound.picking.claim')
+            ->whereNumber('task');
+        Route::post('outbound-tasks/{task}/picks', [OutboundTaskController::class, 'recordPick'])
+            ->middleware('permission:outbound.picking.execute')
+            ->whereNumber('task');
+        Route::post('outbound-tasks/{task}/short-picks', [OutboundTaskController::class, 'reportShort'])
+            ->middleware('permission:outbound.picking.execute')
+            ->whereNumber('task');
+        Route::post('outbound-tasks/{task}/resume-pick', [OutboundTaskController::class, 'resumePick'])
+            ->middleware('permission:outbound.picking.execute')
+            ->whereNumber('task');
+        Route::post('outbound-tasks/{task}/review', [OutboundTaskController::class, 'review'])
+            ->middleware('permission:outbound.picking.review')
+            ->whereNumber('task');
+        Route::post('outbound-tasks/{task}/ship', [OutboundTaskController::class, 'ship'])
+            ->middleware('permission:outbound.picking.ship')
+            ->whereNumber('task');
+        Route::post('outbound-tasks/{task}/cancel', [OutboundTaskController::class, 'cancel'])
+            ->middleware('permission:outbound.picking.cancel')
             ->whereNumber('task');
         Route::get('outbound-waves', [OutboundWaveController::class, 'index'])->middleware('permission:outbound.wave.view');
         Route::get('outbound-waves/preview', [OutboundWaveController::class, 'preview'])->middleware('permission:outbound.wave.view');

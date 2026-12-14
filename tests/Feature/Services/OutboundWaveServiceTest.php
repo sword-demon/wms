@@ -247,6 +247,11 @@ class OutboundWaveServiceTest extends TestCase
 
         $this->assertSame('cancelled', $secondTask->fresh()->status->value);
         $this->assertNull($secondTask->fresh()->current_wave_id);
+        $this->assertSame('4.000', $secondTask->fresh()->cancelled_quantity);
+        $this->assertSame('0.000', $secondTask->fresh()->remaining_quantity);
+        $this->assertSame($actor->id, $secondTask->fresh()->cancelled_by);
+        $this->assertSame('取消失效任务', $secondTask->fresh()->cancel_reason);
+        $this->assertSame('released', $second['reservation']->fresh()->status);
         $this->assertSame('pending', $firstTask->fresh()->status->value);
     }
 

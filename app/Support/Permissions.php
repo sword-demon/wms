@@ -76,6 +76,12 @@ final class Permissions
                     'outbound.wave.cancel' => '取消出库波次',
                     'outbound.wave.override' => '人工覆盖拣货顺序',
                     'outbound.wave.rule.manage' => '管理出库波次规则',
+                    'outbound.picking.claim' => '领取出库任务',
+                    'outbound.picking.execute' => '记录出库拣货',
+                    'outbound.picking.review' => '复核出库拣货',
+                    'outbound.picking.ship' => '出库发货确认',
+                    'outbound.picking.cancel' => '取消出库任务',
+                    'outbound.picking.manage' => '处理出库任务异常',
                 ],
             ],
             'stock' => [

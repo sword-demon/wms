@@ -10,6 +10,7 @@ use App\Enums\PickingStrategy;
 use App\Exceptions\BusinessRuleException;
 use App\Models\Document;
 use App\Models\OutboundTask;
+use App\Models\OutboundTaskEvent;
 use App\Models\OutboundWave;
 use App\Models\OutboundWaveRuleVersion;
 use App\Models\OutboundWaveTask;
@@ -161,9 +162,25 @@ class OutboundWaveService
                 ]);
 
                 foreach ($selected as $task) {
+                    $statusBefore = $task->status;
                     $task->update([
                         'status' => OutboundTaskStatus::Waved,
                         'current_wave_id' => $wave->getKey(),
+                    ]);
+                    OutboundTaskEvent::query()->create([
+                        'outbound_task_id' => $task->getKey(),
+                        'event_type' => 'waved',
+                        'quantity' => null,
+                        'actor_id' => $actor->getKey(),
+                        'actor_type' => 'user',
+                        'idempotency_key' => null,
+                        'payload' => [
+                            'wave_id' => $wave->getKey(),
+                            'wave_no' => $wave->wave_no,
+                            'status_before' => $statusBefore->value,
+                            'status_after' => OutboundTaskStatus::Waved->value,
+                        ],
+                        'created_at' => now(),
                     ]);
                     OutboundWaveTask::query()->create([
                         'outbound_wave_id' => $wave->getKey(),
@@ -383,9 +400,26 @@ class OutboundWaveService
                 'released_at' => now(),
                 'release_snapshot' => $snapshot,
             ]);
-            OutboundTask::query()
-                ->whereIn('id', $taskIds)
-                ->update(['status' => OutboundTaskStatus::Released->value]);
+
+            foreach ($tasks as $task) {
+                $statusBefore = $task->status;
+                $task->update(['status' => OutboundTaskStatus::Released]);
+                OutboundTaskEvent::query()->create([
+                    'outbound_task_id' => $task->getKey(),
+                    'event_type' => 'released',
+                    'quantity' => null,
+                    'actor_id' => $actor->getKey(),
+                    'actor_type' => 'user',
+                    'idempotency_key' => null,
+                    'payload' => [
+                        'wave_id' => $locked->getKey(),
+                        'wave_no' => $locked->wave_no,
+                        'status_before' => $statusBefore->value,
+                        'status_after' => OutboundTaskStatus::Released->value,
+                    ],
+                    'created_at' => now(),
+                ]);
+            }
 
             return $locked->refresh();
         }, attempts: 3);
@@ -416,14 +450,83 @@ class OutboundWaveService
                 ->lockForUpdate()
                 ->get();
 
+            $hasStartedPicking = $tasks->contains(static fn (OutboundTask $task): bool => in_array(
+                $task->status,
+                [
+                    OutboundTaskStatus::InProgress,
+                    OutboundTaskStatus::PartiallyPicked,
+                    OutboundTaskStatus::PendingReview,
+                    OutboundTaskStatus::Reviewed,
+                    OutboundTaskStatus::Exception,
+                ],
+                true,
+            ));
+
+            if ($hasStartedPicking) {
+                throw new BusinessRuleException('波次存在已开始执行的任务，不能取消波次');
+            }
+
             foreach ($tasks as $task) {
                 if ($task->current_wave_id === $locked->getKey()
                     && in_array($task->status, [OutboundTaskStatus::Waved, OutboundTaskStatus::Released], true)) {
-                    $task->update([
-                        'status' => $this->sourceInvalidReason($task) === null
-                            ? OutboundTaskStatus::Pending
-                            : OutboundTaskStatus::Cancelled,
-                        'current_wave_id' => null,
+                    $statusBefore = $task->status;
+                    $statusAfter = $this->sourceInvalidReason($task) === null
+                        ? OutboundTaskStatus::Pending
+                        : OutboundTaskStatus::Cancelled;
+                    $remainingBefore = (string) $task->remaining_quantity;
+                    $cancelledAfter = Quantity::add((string) $task->cancelled_quantity, $remainingBefore);
+
+                    if ($statusAfter === OutboundTaskStatus::Cancelled) {
+                        if ($task->stock_reservation_id !== null) {
+                            $reservation = StockReservation::query()
+                                ->whereKey($task->stock_reservation_id)
+                                ->lockForUpdate()
+                                ->first();
+
+                            if ($reservation instanceof StockReservation && $reservation->status === 'active') {
+                                $reservation->update([
+                                    'status' => 'released',
+                                    'resolved_at' => now(),
+                                ]);
+                            }
+                        }
+
+                        $task->update([
+                            'status' => $statusAfter,
+                            'current_wave_id' => null,
+                            'cancelled_quantity' => $cancelledAfter,
+                            'remaining_quantity' => '0.000',
+                            'cancelled_by' => $actor->getKey(),
+                            'cancelled_at' => now(),
+                            'cancel_reason' => $reason,
+                        ]);
+                    } else {
+                        $task->update([
+                            'status' => $statusAfter,
+                            'current_wave_id' => null,
+                        ]);
+                    }
+                    OutboundTaskEvent::query()->create([
+                        'outbound_task_id' => $task->getKey(),
+                        'event_type' => $statusAfter === OutboundTaskStatus::Cancelled
+                            ? 'cancelled'
+                            : 'returned_to_pending',
+                        'quantity' => $remainingBefore,
+                        'actor_id' => $actor->getKey(),
+                        'actor_type' => 'user',
+                        'idempotency_key' => null,
+                        'payload' => [
+                            'scope' => 'wave_cancel',
+                            'wave_id' => $locked->getKey(),
+                            'wave_no' => $locked->wave_no,
+                            'reason' => $reason,
+                            'status_before' => $statusBefore->value,
+                            'status_after' => $statusAfter->value,
+                            'cancelled_quantity_after' => $statusAfter === OutboundTaskStatus::Cancelled
+                                ? $cancelledAfter
+                                : null,
+                        ],
+                        'created_at' => now(),
                     ]);
                 }
             }

@@ -8,13 +8,17 @@ use App\Models\InboundTaskRuleVersion;
 use App\Models\Item;
 use App\Models\Location;
 use App\Models\Lot;
+use App\Models\OutboundTask;
 use App\Models\OutboundWaveRuleVersion;
 use App\Models\Role;
 use App\Models\StockReservation;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\InboundTaskRuleService;
+use App\Services\OutboundPickingExecutionService;
+use App\Services\OutboundTaskService;
 use App\Services\OutboundWaveRuleService;
+use App\Services\OutboundWaveService;
 use App\Services\StockReservationService;
 use App\Services\StockService;
 use Illuminate\Support\Str;
@@ -151,5 +155,91 @@ trait InteractsWithWms
         );
 
         return ['document' => $document, 'line' => $line, 'reservation' => $reservation];
+    }
+
+    /**
+     * @return array{
+     *     task: OutboundTask,
+     *     document: Document,
+     *     line: DocumentLine,
+     *     reservation: StockReservation,
+     *     picker: User,
+     *     reviewer: User,
+     *     admin: User,
+     *     warehouse: Warehouse,
+     *     location: Location,
+     *     item: Item,
+     *     lot: Lot
+     * }
+     */
+    protected function releasedOutboundTask(string $quantity = '5.000'): array
+    {
+        $warehouse = Warehouse::factory()->create();
+        $location = Location::factory()->for($warehouse)->create();
+        $item = Item::factory()->create();
+        $lot = Lot::factory()->for($item)->create();
+        $admin = $this->outboundActor($warehouse, ['outbound.wave.rule.manage']);
+        $this->publishOutboundWaveRule([], $admin);
+        $payload = $this->reservedOutboundLine($warehouse, $item, $lot, $location, $quantity, $admin);
+        $task = app(OutboundTaskService::class)->createFromDocumentLine($admin, $payload['line']->id);
+        $wave = app(OutboundWaveService::class)->create($admin, [
+            'warehouse_id' => $warehouse->id,
+            'picking_strategy' => 'by_order',
+            'idempotency_key' => 'execution-wave-'.Str::uuid()->toString(),
+        ]);
+        app(OutboundWaveService::class)->release($admin, $wave);
+        $picker = $this->userWithPermissions(
+            ['outbound.picking.claim', 'outbound.picking.execute', 'outbound.picking.cancel', 'outbound.task.view'],
+            [$warehouse->id],
+        );
+        $reviewer = $this->userWithPermissions(
+            [
+                'outbound.picking.review',
+                'outbound.picking.ship',
+                'outbound.picking.manage',
+                'outbound.task.view',
+            ],
+            [$warehouse->id],
+        );
+
+        return [
+            'task' => $task->fresh(),
+            'document' => $payload['document']->fresh(),
+            'line' => $payload['line']->fresh(),
+            'reservation' => $payload['reservation']->fresh(),
+            'picker' => $picker,
+            'reviewer' => $reviewer,
+            'admin' => $admin,
+            'warehouse' => $warehouse,
+            'location' => $location,
+            'item' => $item,
+            'lot' => $lot,
+        ];
+    }
+
+    /**
+     * @return array{
+     *     task: OutboundTask,
+     *     document: Document,
+     *     line: DocumentLine,
+     *     reservation: StockReservation,
+     *     picker: User,
+     *     reviewer: User,
+     *     admin: User,
+     *     warehouse: Warehouse,
+     *     location: Location,
+     *     item: Item,
+     *     lot: Lot
+     * }
+     */
+    protected function reviewedOutboundTask(string $quantity = '5.000'): array
+    {
+        $setup = $this->releasedOutboundTask($quantity);
+        $execution = app(OutboundPickingExecutionService::class);
+        $task = $execution->claim($setup['picker'], $setup['task']);
+        $task = $execution->recordPick($setup['picker'], $task, $quantity, 'pick-'.Str::uuid()->toString());
+        $setup['task'] = $execution->review($setup['reviewer'], $task)->fresh();
+
+        return $setup;
     }
 }

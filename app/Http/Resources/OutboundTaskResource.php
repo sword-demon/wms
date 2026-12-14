@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\OutboundTask;
+use App\Models\OutboundTaskEvent;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -28,9 +29,24 @@ class OutboundTaskResource extends JsonResource
             'location_id' => $this->location_id,
             'priority' => $this->priority,
             'planned_quantity' => $this->planned_quantity,
+            'picked_quantity' => $this->picked_quantity,
+            'short_quantity' => $this->short_quantity,
+            'cancelled_quantity' => $this->cancelled_quantity,
+            'remaining_quantity' => $this->remaining_quantity,
+            'short_reason' => $this->short_reason,
             'status' => $this->status->value,
             'status_label' => $this->status->label(),
             'current_wave_id' => $this->current_wave_id,
+            'claimed_by' => $this->claimed_by,
+            'claimed_at' => $this->claimed_at?->toIso8601String(),
+            'reviewed_by' => $this->reviewed_by,
+            'reviewed_at' => $this->reviewed_at?->toIso8601String(),
+            'shipped_by' => $this->shipped_by,
+            'shipped_at' => $this->shipped_at?->toIso8601String(),
+            'cancelled_by' => $this->cancelled_by,
+            'cancelled_at' => $this->cancelled_at?->toIso8601String(),
+            'cancel_reason' => $this->cancel_reason,
+            'exception_reason' => $this->exception_reason,
             'idempotency_key' => $this->idempotency_key,
             'created_by' => $this->created_by,
             'created_at' => $this->created_at?->toIso8601String(),
@@ -88,6 +104,48 @@ class OutboundTaskResource extends JsonResource
                     'wave_no' => $this->currentWave->wave_no,
                     'status' => $this->currentWave->status->value,
                 ],
+            ),
+            'claimer' => $this->whenLoaded(
+                'claimer',
+                fn (): ?array => $this->claimer === null ? null : [
+                    'id' => $this->claimer->id,
+                    'name' => $this->claimer->name,
+                ],
+            ),
+            'reviewer' => $this->whenLoaded(
+                'reviewer',
+                fn (): ?array => $this->reviewer === null ? null : [
+                    'id' => $this->reviewer->id,
+                    'name' => $this->reviewer->name,
+                ],
+            ),
+            'shipper' => $this->whenLoaded(
+                'shipper',
+                fn (): ?array => $this->shipper === null ? null : [
+                    'id' => $this->shipper->id,
+                    'name' => $this->shipper->name,
+                ],
+            ),
+            'canceller' => $this->whenLoaded(
+                'canceller',
+                fn (): ?array => $this->canceller === null ? null : [
+                    'id' => $this->canceller->id,
+                    'name' => $this->canceller->name,
+                ],
+            ),
+            'events' => $this->whenLoaded(
+                'events',
+                fn (): array => $this->events
+                    ->map(fn (OutboundTaskEvent $event): array => [
+                        'id' => $event->id,
+                        'event_type' => $event->event_type,
+                        'quantity' => $event->quantity,
+                        'actor_id' => $event->actor_id,
+                        'actor_type' => $event->actor_type,
+                        'payload' => $event->payload,
+                        'created_at' => $event->created_at->toIso8601String(),
+                    ])
+                    ->all(),
             ),
         ];
     }
