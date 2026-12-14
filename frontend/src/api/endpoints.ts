@@ -13,6 +13,8 @@ import type {
     LoginResult,
     MeResult,
     OutboundSuggestionResult,
+    StockReservation,
+    LocationRecommendation,
     PaginatedResult,
     Partner,
     PermissionGroup,
@@ -103,6 +105,8 @@ export interface LocationImportRow {
 export const locationApi = {
     list: (params?: Record<string, unknown>): Promise<PaginatedResult<Location>> =>
         http.getPaginated<Location>('/locations', params),
+    recommendations: (params: { warehouse_id: number; mode?: 'inbound' | 'outbound'; item_id?: number; quantity?: string }): Promise<{ rows: LocationRecommendation[] }> =>
+        http.get('/locations/recommendations', params),
     create: (payload: LocationPayload): Promise<{ location: Location }> =>
         http.post('/locations', payload),
     update: (id: number, payload: LocationPayload): Promise<{ location: Location }> =>
@@ -281,6 +285,8 @@ export const stockApi = {
     outboundSuggestions: (
         params: { warehouse_id: number; item_id?: number; quantity?: string },
     ): Promise<OutboundSuggestionResult> => http.get('/stock/outbound-suggestions', params),
+    reserve: (payload: { document_line_id: number; quantity: string; idempotency_key: string }): Promise<{ reservation: StockReservation }> =>
+        http.post('/stock/reservations', payload),
     inTransit: (params?: Record<string, unknown>): Promise<PaginatedResult<InTransitRow>> =>
         http.getPaginated<InTransitRow>('/stock/in-transit', params),
     importOpening: (rows: OpeningImportRow[]): Promise<{ documents: Document[] }> =>

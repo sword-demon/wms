@@ -2,8 +2,11 @@
 
 namespace App\Services;
 
+use App\Exceptions\BusinessRuleException;
 use App\Exceptions\InsufficientStockException;
+use App\Models\DocumentLine;
 use App\Models\StockBalance;
+use App\Models\StockReservation;
 use App\Models\StockTransaction;
 use App\Support\Quantity;
 use Illuminate\Support\Facades\DB;
@@ -81,6 +84,40 @@ class StockService
                 throw new InsufficientStockException(
                     $this->insufficientMessage($warehouseId, $locationId, $itemId, $lotId, $change, $before),
                 );
+            }
+
+            if (Quantity::isNegative($change)) {
+                $documentLine = $documentLineId === null ? null : DocumentLine::query()->find($documentLineId);
+                $reserved = StockReservation::query()
+                    ->where('warehouse_id', $warehouseId)
+                    ->where('location_id', $locationId)
+                    ->where('item_id', $itemId)
+                    ->where('lot_id', $lotId)
+                    ->where('status', 'active')
+                    ->where('expires_at', '>', now())
+                    ->lockForUpdate()
+                    ->get(['document_line_id', 'quantity'])
+                    ->sum('quantity');
+                if ($documentLine !== null) {
+                    $ownReservation = StockReservation::query()
+                        ->whereIn('document_line_id', DocumentLine::query()
+                            ->select('id')
+                            ->where('document_id', $documentLine->document_id))
+                        ->where('warehouse_id', $warehouseId)
+                        ->where('location_id', $locationId)
+                        ->where('item_id', $itemId)
+                        ->where('lot_id', $lotId)
+                        ->where('status', 'active')
+                        ->where('expires_at', '>', now())
+                        ->get(['quantity'])
+                        ->sum('quantity');
+                    $reserved = Quantity::sub((string) $reserved, (string) $ownReservation);
+                }
+                $availableAfterChange = Quantity::sub($after, (string) $reserved);
+
+                if (Quantity::isNegative($availableAfterChange)) {
+                    throw new BusinessRuleException('库存变更失败：该库存已有其他作业预占');
+                }
             }
 
             $balance->update(['quantity' => $after]);

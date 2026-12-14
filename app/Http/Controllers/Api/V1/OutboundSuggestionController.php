@@ -6,6 +6,7 @@ use App\Exceptions\BusinessRuleException;
 use App\Http\Controllers\Api\V1\Concerns\ApiHelpers;
 use App\Http\Controllers\Controller;
 use App\Models\StockBalance;
+use App\Models\StockReservation;
 use App\Support\ApiResponse;
 use App\Support\Quantity;
 use App\Support\WarehouseAccess;
@@ -71,11 +72,27 @@ class OutboundSuggestionController extends Controller
                 ->orWhere('items.name', 'like', $keyword));
         }
 
+        $reserved = StockReservation::query()
+            ->selectRaw('warehouse_id, location_id, item_id, lot_id, SUM(quantity) as reserved_quantity')
+            ->where('warehouse_id', $warehouseId)
+            ->where('status', 'active')
+            ->where('expires_at', '>', now())
+            ->groupBy('warehouse_id', 'location_id', 'item_id', 'lot_id');
+        $query->leftJoinSub($reserved, 'active_reservations', function ($join): void {
+            $join->on('active_reservations.warehouse_id', '=', 'stock_balances.warehouse_id')
+                ->on('active_reservations.location_id', '=', 'stock_balances.location_id')
+                ->on('active_reservations.item_id', '=', 'stock_balances.item_id')
+                ->on('active_reservations.lot_id', '=', 'stock_balances.lot_id');
+        })
+            ->where('locations.is_active', true)
+            ->whereRaw('stock_balances.quantity > COALESCE(active_reservations.reserved_quantity, 0)')
+            ->addSelect(DB::raw('(stock_balances.quantity - COALESCE(active_reservations.reserved_quantity, 0)) as available_quantity'));
+
         $rows = $query->limit(200)->get();
         $remaining = $requested;
 
         $suggestions = $rows->map(function (StockBalance $balance) use (&$remaining): array {
-            $available = Quantity::normalize((string) $balance->quantity);
+            $available = Quantity::normalize((string) $balance->getAttribute('available_quantity'));
             $suggested = $remaining === null
                 ? $available
                 : (Quantity::compare($available, $remaining) <= 0 ? $available : $remaining);

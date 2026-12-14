@@ -28,6 +28,7 @@ class DocumentService
     public function __construct(
         private readonly StockService $stock,
         private readonly DocumentNumberService $numbers,
+        private readonly StockReservationService $reservations,
     ) {}
 
     /**
@@ -89,6 +90,10 @@ class DocumentService
                 throw new BusinessRuleException('只有草稿状态的单据可以修改');
             }
 
+            if ($type === DocumentType::Outbound) {
+                $this->reservations->resolveForDocument($locked->getKey(), 'released');
+            }
+
             $warehouse = $this->resolveWarehouse((int) $data['warehouse_id']);
             $targetWarehouse = $type === DocumentType::Transfer
                 ? $this->resolveTargetWarehouse($warehouse, (int) $data['target_warehouse_id'])
@@ -131,6 +136,10 @@ class DocumentService
             }
 
             $this->assertLinesBelongToWarehouse($locked, $lines);
+
+            if ($locked->doc_type === DocumentType::Outbound) {
+                $this->reservations->resolveForDocument($locked->getKey(), 'consumed');
+            }
 
             match ($locked->doc_type) {
                 DocumentType::Inbound => $this->applyInbound($locked, $lines, $actor),
@@ -180,6 +189,10 @@ class DocumentService
 
             if ($locked->status === DocumentStatus::Approved) {
                 $this->reverseStock($locked, $actor);
+            }
+
+            if ($locked->doc_type === DocumentType::Outbound) {
+                $this->reservations->resolveForDocument($locked->getKey(), 'released');
             }
 
             $locked->update([

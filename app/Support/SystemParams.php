@@ -22,6 +22,8 @@ final class SystemParams
 
     public const IMPORT_MAX_ROWS = 'import_max_rows';
 
+    public const RESERVATION_EXPIRY_MINUTES = 'reservation_expiry_minutes';
+
     /**
      * @return array<string, array{label: string, description: string, type: string, default: int|bool, min?: int, max?: int}>
      */
@@ -57,6 +59,14 @@ final class SystemParams
                 'default' => 1000,
                 'min' => 1,
                 'max' => 10000,
+            ],
+            self::RESERVATION_EXPIRY_MINUTES => [
+                'label' => '库存预占有效分钟数',
+                'description' => '出库单库存预占自动过期释放的分钟数',
+                'type' => 'int',
+                'default' => 30,
+                'min' => 1,
+                'max' => 1440,
             ],
         ];
     }

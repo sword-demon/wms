@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\InTransitController;
 use App\Http\Controllers\Api\V1\ItemCategoryController;
 use App\Http\Controllers\Api\V1\ItemController;
 use App\Http\Controllers\Api\V1\LocationController;
+use App\Http\Controllers\Api\V1\LocationRecommendationController;
 use App\Http\Controllers\Api\V1\OpeningImportController;
 use App\Http\Controllers\Api\V1\OutboundSuggestionController;
 use App\Http\Controllers\Api\V1\ParamController;
@@ -17,6 +18,7 @@ use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\RoleController;
 use App\Http\Controllers\Api\V1\StockBalanceController;
 use App\Http\Controllers\Api\V1\StockLedgerController;
+use App\Http\Controllers\Api\V1\StockReservationController;
 use App\Http\Controllers\Api\V1\StocktakeController;
 use App\Http\Controllers\Api\V1\TokenController;
 use App\Http\Controllers\Api\V1\TransferController;
@@ -68,6 +70,7 @@ Route::prefix('v1')->group(function (): void {
         Route::post('zones/{zone}/disable', [ZoneController::class, 'disable'])->middleware('permission:basic.location.disable');
 
         Route::get('locations', [LocationController::class, 'index'])->middleware('permission:basic.location.view');
+        Route::get('locations/recommendations', [LocationRecommendationController::class, 'index'])->middleware('permission:basic.location.view');
         Route::post('locations', [LocationController::class, 'store'])->middleware('permission:basic.location.create');
         Route::post('locations/import', [LocationController::class, 'import'])->middleware('permission:basic.location.create');
         Route::put('locations/{location}', [LocationController::class, 'update'])->middleware('permission:basic.location.update');
@@ -95,6 +98,8 @@ Route::prefix('v1')->group(function (): void {
         Route::get('stock/balances', [StockBalanceController::class, 'index'])->middleware('permission:stock.balance.view');
         Route::get('stock/ledger', [StockLedgerController::class, 'index'])->middleware('permission:stock.ledger.view');
         Route::get('stock/outbound-suggestions', [OutboundSuggestionController::class, 'index'])->middleware('permission:outbound.order.view');
+        Route::get('stock/reservations', [StockReservationController::class, 'index'])->middleware('permission:stock.balance.view');
+        Route::post('stock/reservations', [StockReservationController::class, 'store']);
         Route::get('stock/in-transit', [InTransitController::class, 'index'])->middleware('permission:stock.transfer.view');
         Route::post('stock/opening-import', [OpeningImportController::class, 'store'])->middleware('permission:stock.opening.import');
 

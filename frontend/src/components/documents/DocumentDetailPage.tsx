@@ -3,7 +3,7 @@ import { App, Alert, Button, Card, Descriptions, Result, Space, Table, Tag, Typo
 import type { TableProps } from 'antd';
 import { useNavigate } from 'react-router';
 import { ApiError } from '../../api/client';
-import { documentApi, transferApi } from '../../api/endpoints';
+import { documentApi, stockApi, transferApi } from '../../api/endpoints';
 import type { Document, DocumentLine } from '../../api/types';
 import { useAuth } from '../../context/AuthContext';
 import { formatDateTime, formatQuantity } from '../../lib/format';
@@ -154,7 +154,47 @@ export function DocumentDetailPage({ config, documentId }: DocumentDetailPagePro
             width: 200,
             render: (value: string | null) => value ?? '—',
         },
+        ...(config.docType === 'outbound' ? [{
+            title: '库存预占',
+            key: 'reservation',
+            width: 130,
+            render: (_: unknown, record: DocumentLine) => (
+                <Space direction="vertical" size={2}>
+                    {(record.reservations ?? []).map((reservation) => (
+                        <Tag key={reservation.id} color={reservation.status === 'active' ? 'blue' : 'default'}>
+                            {reservation.quantity} / {reservation.status} / {formatDateTime(reservation.expires_at)}
+                        </Tag>
+                    ))}
+                    {document?.status === 'draft' && canUpdate && !record.reservations?.some((reservation) => reservation.status === 'active') && (
+                        <Button size="small" loading={acting}
+                            onClick={() => void handleReserve(record)}>按明细数量预占</Button>
+                    )}
+                </Space>
+            ),
+        }] : []),
     ];
+
+    const handleReserve = async (line: DocumentLine) => {
+        if (!line.quantity) {
+            return;
+        }
+
+        setActing(true);
+
+        try {
+            await stockApi.reserve({
+                document_line_id: line.id,
+                quantity: line.quantity,
+                idempotency_key: `outbound-line-${line.id}-${crypto.randomUUID()}`,
+            });
+            message.success('库存已预占，预占有有效期');
+            await load();
+        } catch (error) {
+            message.error(error instanceof ApiError ? error.message : '库存预占失败');
+        } finally {
+            setActing(false);
+        }
+    };
 
     if (notFound) {
         return (

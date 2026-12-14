@@ -79,6 +79,14 @@ export interface Location {
     created_at: string | null;
 }
 
+export interface LocationRecommendation {
+    location_id: number;
+    location_code: string;
+    available_quantity: string | null;
+    excluded_reason: string | null;
+    strategy: string;
+}
+
 export interface ItemCategory {
     id: number;
     name: string;
@@ -196,6 +204,7 @@ export interface DocumentLine {
     snapshot_quantity: string | null;
     counted_quantity: string | null;
     remark: string | null;
+    reservations?: Array<{ id: number; quantity: string; status: string; expires_at: string }>;
     item?: Item | null;
     lot?: Lot | null;
     location?: Location | null;
@@ -303,6 +312,14 @@ export interface OutboundSuggestionRow {
     available_quantity: string;
     suggested_quantity: string;
     inbound_at: string | null;
+}
+
+export interface StockReservation {
+    id: number;
+    document_line_id: number;
+    quantity: string;
+    status: string;
+    expires_at: string;
 }
 
 export interface OutboundSuggestionResult {

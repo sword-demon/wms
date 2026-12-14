@@ -33,7 +33,7 @@ class DocumentController extends Controller
         'generatedDocuments',
     ];
 
-    private const LINE_RELATIONS = ['lines.item', 'lines.lot', 'lines.location', 'lines.toLocation'];
+    private const LINE_RELATIONS = ['lines.item', 'lines.lot', 'lines.location', 'lines.toLocation', 'lines.reservations'];
 
     public function index(Request $request): JsonResponse
     {

@@ -15,7 +15,7 @@ import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
 import { useNavigate } from 'react-router';
 import { ApiError } from '../../api/client';
-import { documentApi, itemApi, partnerApi, stockApi, transferApi } from '../../api/endpoints';
+import { documentApi, itemApi, locationApi, partnerApi, stockApi, transferApi } from '../../api/endpoints';
 import type { DocumentLinePayload } from '../../api/endpoints';
 import type { OutboundSuggestionRow } from '../../api/types';
 import { useAuth } from '../../context/AuthContext';
@@ -491,6 +491,25 @@ export function DocumentFormPage({ config, documentId }: DocumentFormPageProps) 
                                                 }
                                             />
                                         </Form.Item>
+                                        {config.docType === 'inbound' && warehouseId && line.item_id && (
+                                            <Button size="small" onClick={async () => {
+                                                try {
+                                                    const result = await locationApi.recommendations({
+                                                        warehouse_id: warehouseId,
+                                                        mode: 'inbound',
+                                                    });
+                                                    const recommendation = result.rows[0];
+                                                    if (recommendation) {
+                                                        updateLine(line.key, { location_id: recommendation.location_id });
+                                                        message.success(`已推荐库位 ${recommendation.location_code}`);
+                                                    } else {
+                                                        message.warning('当前没有符合条件的启用库位');
+                                                    }
+                                                } catch (error) {
+                                                    message.error(error instanceof ApiError ? error.message : '获取库位建议失败');
+                                                }
+                                            }}>推荐上架库位</Button>
+                                        )}
                                         <Form.Item label="生产日期">
                                             <DatePicker
                                                 style={{ width: '100%' }}

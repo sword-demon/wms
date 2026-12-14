@@ -19,12 +19,13 @@ class ParamApiTest extends TestCase
 
         $response = $this->getJson('/api/v1/params')->assertOk();
 
-        $this->assertCount(4, $response->json('data.params'));
+        $this->assertCount(5, $response->json('data.params'));
         $this->assertSame(
-            ['expiry_warning_days', 'default_per_page', 'stocktake_default_blind', 'import_max_rows'],
+            ['expiry_warning_days', 'default_per_page', 'stocktake_default_blind', 'import_max_rows', 'reservation_expiry_minutes'],
             array_column($response->json('data.params'), 'key'),
         );
         $this->assertSame(30, $response->json('data.params.0.value'));
+        $this->assertSame(30, $response->json('data.params.4.value'));
     }
 
     public function test_updates_a_param_and_records_an_audit_log(): void

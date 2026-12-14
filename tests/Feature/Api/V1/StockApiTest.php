@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Api\V1;
 
+use App\Models\Document;
+use App\Models\DocumentLine;
 use App\Models\Item;
 use App\Models\Location;
 use App\Models\Lot;
@@ -120,7 +122,7 @@ class StockApiTest extends TestCase
         $stock->change($warehouse->id, $location->id, $item->id, $noExpiry->id, '10');
         $stock->change($warehouse->id, $location->id, $item->id, $early->id, '10');
 
-        Sanctum::actingAs($this->userWithPermissions(['outbound.order.view'], [$warehouse->id]));
+        Sanctum::actingAs($this->userWithPermissions(['outbound.order.view', 'outbound.order.update'], [$warehouse->id]));
 
         $response = $this->getJson("/api/v1/stock/outbound-suggestions?warehouse_id={$warehouse->id}&item_id={$item->id}&quantity=12")
             ->assertOk();
@@ -130,6 +132,79 @@ class StockApiTest extends TestCase
         $this->assertSame('2.000', $response->json('data.rows.1.suggested_quantity'));
         $this->assertSame('0.000', $response->json('data.rows.2.suggested_quantity'));
         $this->assertSame('0.000', $response->json('data.shortage'));
+    }
+
+    public function test_outbound_suggestions_deduct_active_reservations_and_exclude_disabled_locations(): void
+    {
+        $warehouse = Warehouse::factory()->create();
+        $activeLocation = Location::factory()->for($warehouse)->create(['code' => 'A-01-01']);
+        $disabledLocation = Location::factory()->for($warehouse)->create(['code' => 'A-01-02', 'is_active' => false]);
+        $item = Item::factory()->create();
+        $lot = Lot::factory()->for($item)->create(['expiry_date' => now()->addDays(10)->toDateString()]);
+        $document = Document::factory()->outbound()->create(['warehouse_id' => $warehouse->id]);
+        $line = DocumentLine::factory()->for($document)->create([
+            'item_id' => $item->id,
+            'lot_id' => $lot->id,
+            'location_id' => $activeLocation->id,
+            'quantity' => '7',
+        ]);
+        $stock = app(StockService::class);
+        $stock->change($warehouse->id, $activeLocation->id, $item->id, $lot->id, '10');
+        $stock->change($warehouse->id, $disabledLocation->id, $item->id, $lot->id, '20');
+
+        Sanctum::actingAs($this->userWithPermissions(['outbound.order.view', 'outbound.order.update'], [$warehouse->id]));
+
+        $this->postJson('/api/v1/stock/reservations', [
+            'document_line_id' => $line->id,
+            'quantity' => '7',
+            'idempotency_key' => 'reservation-1',
+        ])->assertCreated();
+
+        $response = $this->getJson("/api/v1/stock/outbound-suggestions?warehouse_id={$warehouse->id}&item_id={$item->id}")
+            ->assertOk();
+
+        $this->assertCount(1, $response->json('data.rows'));
+        $this->assertSame('3.000', $response->json('data.rows.0.available_quantity'));
+        $this->assertSame($activeLocation->id, $response->json('data.rows.0.location_id'));
+    }
+
+    public function test_outbound_suggestion_rejects_a_warehouse_outside_the_users_scope(): void
+    {
+        $warehouse = Warehouse::factory()->create();
+        Sanctum::actingAs($this->userWithPermissions(['outbound.order.view']));
+
+        $this->getJson("/api/v1/stock/outbound-suggestions?warehouse_id={$warehouse->id}")->assertForbidden();
+    }
+
+    public function test_reservation_cannot_exceed_available_quantity_and_same_key_is_idempotent(): void
+    {
+        $warehouse = Warehouse::factory()->create();
+        $location = Location::factory()->for($warehouse)->create();
+        $item = Item::factory()->create();
+        $lot = Lot::factory()->for($item)->create();
+        $document = Document::factory()->outbound()->create(['warehouse_id' => $warehouse->id]);
+        $line = DocumentLine::factory()->for($document)->create([
+            'item_id' => $item->id,
+            'lot_id' => $lot->id,
+            'location_id' => $location->id,
+            'quantity' => '6',
+        ]);
+        app(StockService::class)->change($warehouse->id, $location->id, $item->id, $lot->id, '10');
+        Sanctum::actingAs($this->userWithPermissions(['outbound.order.view', 'outbound.order.update'], [$warehouse->id]));
+        $payload = [
+            'document_line_id' => $line->id,
+            'quantity' => '6',
+            'idempotency_key' => 'reservation-idempotent',
+        ];
+
+        $first = $this->postJson('/api/v1/stock/reservations', $payload)->assertCreated();
+        $second = $this->postJson('/api/v1/stock/reservations', $payload)->assertCreated();
+
+        $this->assertSame($first->json('data.reservation.id'), $second->json('data.reservation.id'));
+        $this->assertDatabaseCount('stock_reservations', 1);
+        $this->postJson('/api/v1/stock/reservations', [...$payload, 'idempotency_key' => 'reservation-excess', 'quantity' => '5'])
+            ->assertUnprocessable();
+        $this->assertDatabaseCount('stock_reservations', 1);
     }
 
     public function test_ledger_lists_transactions_for_authorized_warehouses_only(): void
