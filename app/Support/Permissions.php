@@ -52,6 +52,12 @@ final class Permissions
                     'inbound.order.update' => '编辑入库单',
                     'inbound.order.approve' => '审核入库单',
                     'inbound.order.void' => '作废入库单',
+                    'inbound.task.view' => '查看入库作业任务',
+                    'inbound.task.create' => '创建入库作业任务',
+                    'inbound.task.assign' => '分配入库作业任务',
+                    'inbound.task.execute' => '执行入库作业任务',
+                    'inbound.task.cancel' => '取消入库作业任务',
+                    'inbound.task.rule.manage' => '管理入库任务聚合规则',
                 ],
             ],
             'outbound' => [

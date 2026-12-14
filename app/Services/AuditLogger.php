@@ -4,6 +4,9 @@ namespace App\Services;
 
 use App\Models\AuditLog;
 use App\Models\Document;
+use App\Models\InboundTask;
+use App\Models\InboundTaskManualItem;
+use App\Models\InboundTaskRuleVersion;
 use App\Models\Item;
 use App\Models\ItemCategory;
 use App\Models\Location;
@@ -41,6 +44,9 @@ class AuditLogger
         User::class => 'user',
         Role::class => 'role',
         SystemParam::class => 'param',
+        InboundTask::class => 'inbound_task',
+        InboundTaskRuleVersion::class => 'inbound_task_rule',
+        InboundTaskManualItem::class => 'inbound_task_manual_item',
     ];
 
     /**

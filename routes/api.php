@@ -4,6 +4,8 @@ use App\Http\Controllers\Api\V1\AuditLogController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DashboardController;
 use App\Http\Controllers\Api\V1\DocumentController;
+use App\Http\Controllers\Api\V1\InboundTaskController;
+use App\Http\Controllers\Api\V1\InboundTaskRuleController;
 use App\Http\Controllers\Api\V1\InTransitController;
 use App\Http\Controllers\Api\V1\ItemCategoryController;
 use App\Http\Controllers\Api\V1\ItemController;
@@ -114,6 +116,27 @@ Route::prefix('v1')->group(function (): void {
         Route::post('transfers', [TransferController::class, 'store']);
         Route::post('transfers/{document}/approve', [TransferController::class, 'approve']);
         Route::post('transfers/{document}/void', [TransferController::class, 'void']);
+
+        // 入库作业任务：聚合/拆分、分配、进度与取消
+        Route::get('inbound-task-rules', [InboundTaskRuleController::class, 'index'])->middleware('permission:inbound.task.view');
+        Route::post('inbound-task-rules', [InboundTaskRuleController::class, 'store'])->middleware('permission:inbound.task.rule.manage');
+        Route::get('inbound-tasks/suggestions', [InboundTaskController::class, 'suggestions'])->middleware('permission:inbound.task.view');
+        Route::get('inbound-tasks/manual-queue', [InboundTaskController::class, 'manualQueue'])->middleware('permission:inbound.task.view');
+        Route::post('inbound-tasks/aggregate', [InboundTaskController::class, 'aggregate'])->middleware('permission:inbound.task.create');
+        Route::get('inbound-tasks', [InboundTaskController::class, 'index'])->middleware('permission:inbound.task.view');
+        Route::post('inbound-tasks', [InboundTaskController::class, 'store'])->middleware('permission:inbound.task.create');
+        Route::get('inbound-tasks/{task}', [InboundTaskController::class, 'show'])
+            ->middleware('permission:inbound.task.view')
+            ->whereNumber('task');
+        Route::post('inbound-tasks/{task}/assign', [InboundTaskController::class, 'assign'])
+            ->middleware('permission:inbound.task.assign')
+            ->whereNumber('task');
+        Route::post('inbound-tasks/{task}/progress', [InboundTaskController::class, 'progress'])
+            ->middleware('permission:inbound.task.execute')
+            ->whereNumber('task');
+        Route::post('inbound-tasks/{task}/cancel', [InboundTaskController::class, 'cancel'])
+            ->middleware('permission:inbound.task.cancel')
+            ->whereNumber('task');
 
         // 盘点：范围在创建时确定，之后只能录入实盘数量与审核
         Route::post('stocktakes', [StocktakeController::class, 'store'])->middleware('permission:stocktake.order.create');

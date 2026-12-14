@@ -32,6 +32,8 @@ final class AuditActions
         'role' => '角色',
         'param' => '系统参数',
         'token' => '令牌',
+        'task' => '作业任务',
+        'rule' => '规则',
     ];
 
     /**
@@ -52,6 +54,11 @@ final class AuditActions
         'reset_password' => '重置密码',
         'password' => '修改密码',
         'revoke' => '撤销',
+        'aggregate' => '聚合',
+        'assign' => '分配',
+        'progress' => '登记进度',
+        'cancel' => '取消',
+        'publish' => '发布',
     ];
 
     /**

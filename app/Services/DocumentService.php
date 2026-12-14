@@ -30,6 +30,7 @@ class DocumentService
         private readonly StockService $stock,
         private readonly DocumentNumberService $numbers,
         private readonly StockReservationService $reservations,
+        private readonly InboundTaskService $inboundTasks,
     ) {}
 
     /**
@@ -222,6 +223,14 @@ class DocumentService
                 'voided_by' => $actor->getKey(),
                 'voided_at' => now(),
             ]);
+
+            if ($locked->doc_type === DocumentType::Inbound) {
+                $this->inboundTasks->cancelForSourceDocument(
+                    $locked->getKey(),
+                    $actor,
+                    'source_document_voided',
+                );
+            }
 
             return $locked->refresh();
         });
