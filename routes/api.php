@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AgentAuthorizationController;
+use App\Http\Controllers\Api\V1\AgentDecisionController;
 use App\Http\Controllers\Api\V1\AuditLogController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DashboardController;
@@ -253,6 +254,18 @@ Route::prefix('v1')->group(function (): void {
         Route::post('agent-authorizations/{authorization}/revoke', [AgentAuthorizationController::class, 'revoke'])
             ->middleware('permission:system.agent.authorization.manage')
             ->whereNumber('authorization');
+
+        // Agent 结构化建议与决策审计（默认只读/建议）
+        Route::post('agent-decisions', [AgentDecisionController::class, 'store'])
+            ->middleware(['permission:agent.decision.run', 'throttle:agent-decisions']);
+        Route::get('agent-decisions', [AgentDecisionController::class, 'index'])
+            ->middleware('permission:agent.decision.view');
+        Route::get('agent-decisions/{decision}', [AgentDecisionController::class, 'show'])
+            ->middleware('permission:agent.decision.view')
+            ->whereNumber('decision');
+        Route::post('agent-decisions/{decision}/override', [AgentDecisionController::class, 'override'])
+            ->middleware('permission:agent.decision.override')
+            ->whereNumber('decision');
 
         // 受限声明式策略：查看/模拟与草稿、发布、停用、回滚
         Route::get('strategies', [StrategyController::class, 'index'])

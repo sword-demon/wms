@@ -116,6 +116,14 @@ final class Permissions
                     'stocktake.order.void' => '作废盘点单',
                 ],
             ],
+            'agent' => [
+                'label' => 'Agent 建议',
+                'items' => [
+                    'agent.decision.view' => '查看 Agent 建议与审计',
+                    'agent.decision.run' => '触发 Agent 建议',
+                    'agent.decision.override' => '记录 Agent 建议人工覆盖',
+                ],
+            ],
             'report' => [
                 'label' => '报表',
                 'items' => [

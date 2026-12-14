@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\AgentAuthorization;
+use App\Models\AgentDecision;
 use App\Models\AuditLog;
 use App\Models\CustomStrategyVersion;
 use App\Models\Document;
@@ -71,6 +72,7 @@ class AuditLogger
         TransferPlanAdjustment::class => 'transfer_plan_adjustment',
         AgentAuthorization::class => 'agent_authorization',
         CustomStrategyVersion::class => 'custom_strategy',
+        AgentDecision::class => 'agent_decision',
     ];
 
     /**
