@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AgentAuthorizationController;
+use App\Http\Controllers\Api\V1\AgentCommandController;
 use App\Http\Controllers\Api\V1\AgentDecisionController;
+use App\Http\Controllers\Api\V1\AgentManualItemController;
 use App\Http\Controllers\Api\V1\AuditLogController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DashboardController;
@@ -266,6 +268,21 @@ Route::prefix('v1')->group(function (): void {
         Route::post('agent-decisions/{decision}/override', [AgentDecisionController::class, 'override'])
             ->middleware('permission:agent.decision.override')
             ->whereNumber('decision');
+
+        // Agent 授权执行与人工接管
+        Route::post('agent-commands', [AgentCommandController::class, 'store'])
+            ->middleware('throttle:agent-commands');
+        Route::get('agent-commands', [AgentCommandController::class, 'index']);
+        Route::get('agent-commands/{command}', [AgentCommandController::class, 'show'])
+            ->whereNumber('command');
+        Route::get('agent-manual-items', [AgentManualItemController::class, 'index'])
+            ->middleware('permission:agent.manual.view');
+        Route::get('agent-manual-items/{manualItem}', [AgentManualItemController::class, 'show'])
+            ->middleware('permission:agent.manual.view')
+            ->whereNumber('manualItem');
+        Route::post('agent-manual-items/{manualItem}/resolve', [AgentManualItemController::class, 'resolve'])
+            ->middleware('permission:agent.manual.resolve')
+            ->whereNumber('manualItem');
 
         // 受限声明式策略：查看/模拟与草稿、发布、停用、回滚
         Route::get('strategies', [StrategyController::class, 'index'])

@@ -21,4 +21,14 @@ return [
     'prompt_version' => env('WMS_AGENT_PROMPT_VERSION', 'wms-agent-v1'),
     'max_candidates' => (int) env('WMS_AGENT_MAX_CANDIDATES', 50),
     'rate_limit_per_minute' => (int) env('WMS_AGENT_RATE_LIMIT_PER_MINUTE', 30),
+
+    'execution' => [
+        'queue' => [
+            'tries' => (int) env('WMS_AGENT_COMMAND_TRIES', 3),
+            'backoff' => array_map(
+                static fn (string $seconds): int => (int) $seconds,
+                explode(',', (string) env('WMS_AGENT_COMMAND_BACKOFF', '10,60')),
+            ),
+        ],
+    ],
 ];

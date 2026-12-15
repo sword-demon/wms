@@ -3,7 +3,9 @@
 namespace App\Services;
 
 use App\Models\AgentAuthorization;
+use App\Models\AgentCommand;
 use App\Models\AgentDecision;
+use App\Models\AgentManualItem;
 use App\Models\AuditLog;
 use App\Models\CustomStrategyVersion;
 use App\Models\Document;
@@ -73,6 +75,8 @@ class AuditLogger
         AgentAuthorization::class => 'agent_authorization',
         CustomStrategyVersion::class => 'custom_strategy',
         AgentDecision::class => 'agent_decision',
+        AgentCommand::class => 'agent_command',
+        AgentManualItem::class => 'agent_manual_item',
     ];
 
     /**

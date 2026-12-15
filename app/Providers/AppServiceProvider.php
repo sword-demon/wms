@@ -80,5 +80,9 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('agent-decisions', fn (Request $request): Limit => Limit::perMinute(
             max(1, (int) config('agent.rate_limit_per_minute', 30)),
         )->by($request->user()?->getAuthIdentifier() ?: $request->ip()));
+
+        RateLimiter::for('agent-commands', fn (Request $request): Limit => Limit::perMinute(
+            max(1, (int) config('agent.rate_limit_per_minute', 30)),
+        )->by($request->user()?->getAuthIdentifier() ?: $request->ip()));
     }
 }

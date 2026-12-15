@@ -30,6 +30,7 @@ class AgentDecisionService
     public function __construct(
         private readonly AgentScenarioService $scenarios,
         private readonly AgentAdviceValidator $validator,
+        private readonly AgentManualService $manual,
     ) {}
 
     /**
@@ -250,6 +251,14 @@ class AgentDecisionService
             'error_message' => $acceptedSuggestion !== null ? null : $lastErrorMessage,
         ]);
         $decision->refresh();
+
+        if ($status !== AgentDecisionStatus::Completed) {
+            $this->manual->recordForDecision(
+                $decision,
+                $lastErrorCode,
+                $lastErrorMessage,
+            );
+        }
 
         if ($status === AgentDecisionStatus::Failed) {
             throw new AuthorizationException($lastErrorMessage ?: '没有权限继续生成 Agent 建议');

@@ -7,6 +7,7 @@ use App\Ai\Tools\ReadScenarioContextTool;
 use App\Enums\AgentDecisionStatus;
 use App\Enums\StrategyType;
 use App\Exceptions\BusinessRuleException;
+use App\Models\AgentManualItem;
 use App\Models\Item;
 use App\Models\Location;
 use App\Models\Lot;
@@ -287,6 +288,15 @@ class AgentDecisionServiceTest extends TestCase
         $this->assertDatabaseCount('documents', 0);
         $this->assertDatabaseCount('stock_reservations', 0);
         $this->assertDatabaseCount('stock_transactions', 0);
+        $this->assertDatabaseCount('agent_manual_items', 1);
+        $fallbackManual = AgentManualItem::query()->firstOrFail();
+        $this->assertSame('open', $fallbackManual->status);
+        $this->assertSame($fallback->id, $fallbackManual->agent_decision_id);
+        $this->assertNull($fallbackManual->agent_command_id);
+        $this->assertSame('agent_decision:recommendation', $fallbackManual->action);
+        $this->assertSame('invalid_output', $fallbackManual->error_code);
+        $this->assertSame(2, $fallbackManual->attempts);
+        $this->assertSame($fallback->id, $fallbackManual->context['decision_id']);
 
         $this->configureAgent(['max_attempts' => 1, 'fallback_mode' => 'manual']);
         $this->fakeAgent(['invalid']);
@@ -300,6 +310,13 @@ class AgentDecisionServiceTest extends TestCase
         $this->assertNull($manual->suggestion);
         $this->assertNotEmpty($manual->baseline['recommendations']);
         $this->assertDatabaseCount('documents', 0);
+        $this->assertDatabaseCount('agent_manual_items', 2);
+        $this->assertDatabaseHas('agent_manual_items', [
+            'agent_decision_id' => $manual->id,
+            'status' => 'open',
+            'error_code' => 'invalid_output',
+            'attempts' => 1,
+        ]);
 
         $this->configureAgent(['max_attempts' => 2, 'fallback_mode' => 'rule']);
         $valid = [

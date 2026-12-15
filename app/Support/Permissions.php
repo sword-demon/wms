@@ -117,11 +117,15 @@ final class Permissions
                 ],
             ],
             'agent' => [
-                'label' => 'Agent 建议',
+                'label' => 'Agent 建议与执行',
                 'items' => [
                     'agent.decision.view' => '查看 Agent 建议与审计',
                     'agent.decision.run' => '触发 Agent 建议',
                     'agent.decision.override' => '记录 Agent 建议人工覆盖',
+                    'agent.execution.run' => '触发 Agent 授权执行',
+                    'agent.command.view' => '查看 Agent 执行命令',
+                    'agent.manual.view' => '查看 Agent 人工处理列表',
+                    'agent.manual.resolve' => '处理 Agent 人工处理项',
                 ],
             ],
             'report' => [

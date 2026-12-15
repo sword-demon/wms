@@ -16,6 +16,7 @@ use App\Models\InboundTaskEvent;
 use App\Models\InboundTaskRuleVersion;
 use App\Models\InboundTaskSource;
 use App\Models\User;
+use App\Support\AgentExecutionGrant;
 use App\Support\Quantity;
 use App\Support\WarehouseAccess;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -47,8 +48,9 @@ class InboundTaskService
         ?int $warehouseId = null,
         ?int $ruleVersionId = null,
         ?string $idempotencyKey = null,
+        ?AgentExecutionGrant $grant = null,
     ): array {
-        $this->assertPermission($actor, 'inbound.task.create');
+        $this->assertPermission($actor, 'inbound.task.create', $grant);
         $warehouseIds = $this->scopeWarehouseIds($actor, $warehouseId);
         $key = $idempotencyKey === null ? null : trim($idempotencyKey);
         $key = $key === '' ? null : $key;
@@ -399,9 +401,13 @@ class InboundTaskService
      * 将任务分配给有目标仓授权且可接单的操作员；未指定操作员时按活动任务量最少、用户 ID 最小的稳定顺序选择。
      * 已分配任务重复调用保持幂等，不会因队列重放而改变执行人。
      */
-    public function assign(User $actor, InboundTask $task, ?int $userId = null): InboundTask
-    {
-        $this->assertPermission($actor, 'inbound.task.assign');
+    public function assign(
+        User $actor,
+        InboundTask $task,
+        ?int $userId = null,
+        ?AgentExecutionGrant $grant = null,
+    ): InboundTask {
+        $this->assertPermission($actor, 'inbound.task.assign', $grant);
         WarehouseAccess::assert($actor, $task->warehouse_id);
 
         return DB::transaction(function () use ($actor, $task, $userId): InboundTask {
@@ -769,9 +775,13 @@ class InboundTaskService
      *
      * @return array{rule_version: InboundTaskRuleVersion, proposed_tasks: list<array<string, mixed>>, assignment_suggestions: list<array<string, mixed>>, strategy_version_id: int|null, strategy_used_default: bool, strategy_fallback_reason: string|null}
      */
-    public function suggest(User $actor, ?int $warehouseId = null, ?int $ruleVersionId = null): array
-    {
-        $this->assertPermission($actor, 'inbound.task.view');
+    public function suggest(
+        User $actor,
+        ?int $warehouseId = null,
+        ?int $ruleVersionId = null,
+        ?AgentExecutionGrant $grant = null,
+    ): array {
+        $this->assertPermission($actor, 'inbound.task.view', $grant);
         $rule = $this->rules->resolve($ruleVersionId);
         $warehouseIds = $this->scopeWarehouseIds($actor, $warehouseId);
         $plan = $this->plan($rule, $warehouseIds, false);
@@ -1507,9 +1517,9 @@ class InboundTaskService
         }
     }
 
-    private function assertPermission(User $actor, string $permission): void
+    private function assertPermission(User $actor, string $permission, ?AgentExecutionGrant $grant = null): void
     {
-        if (! $actor->hasPermission($permission)) {
+        if (! $actor->hasPermission($permission) && ! ($grant !== null && $grant->permits($actor, $permission))) {
             throw new AuthorizationException('没有权限执行该操作');
         }
     }

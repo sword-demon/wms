@@ -12,6 +12,7 @@ use App\Models\OutboundTaskEvent;
 use App\Models\StockBalance;
 use App\Models\StockReservation;
 use App\Models\User;
+use App\Support\AgentExecutionGrant;
 use App\Support\Quantity;
 use App\Support\WarehouseAccess;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -308,9 +309,12 @@ class OutboundPickingExecutionService
         }
     }
 
-    public function review(User $actor, OutboundTask $task): OutboundTask
-    {
-        $this->assertPermission($actor, 'outbound.picking.review');
+    public function review(
+        User $actor,
+        OutboundTask $task,
+        ?AgentExecutionGrant $grant = null,
+    ): OutboundTask {
+        $this->assertPermission($actor, 'outbound.picking.review', $grant);
         WarehouseAccess::assert($actor, $task->warehouse_id);
 
         return DB::transaction(function () use ($actor, $task): OutboundTask {
@@ -531,9 +535,12 @@ class OutboundPickingExecutionService
         }, attempts: 3);
     }
 
-    public function ship(User $actor, OutboundTask $task): OutboundTask
-    {
-        $this->assertPermission($actor, 'outbound.picking.ship');
+    public function ship(
+        User $actor,
+        OutboundTask $task,
+        ?AgentExecutionGrant $grant = null,
+    ): OutboundTask {
+        $this->assertPermission($actor, 'outbound.picking.ship', $grant);
         WarehouseAccess::assert($actor, $task->warehouse_id);
         $fresh = OutboundTask::query()->whereKey($task->getKey())->firstOrFail();
 
@@ -835,9 +842,9 @@ class OutboundPickingExecutionService
         return null;
     }
 
-    private function assertPermission(User $actor, string $permission): void
+    private function assertPermission(User $actor, string $permission, ?AgentExecutionGrant $grant = null): void
     {
-        if (! $actor->hasPermission($permission)) {
+        if (! $actor->hasPermission($permission) && ! ($grant !== null && $grant->permits($actor, $permission))) {
             throw new AuthorizationException('没有权限执行该操作');
         }
     }

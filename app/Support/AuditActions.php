@@ -41,6 +41,8 @@ final class AuditActions
         'safety_stock' => '安全库存',
         'agent_authorization' => 'Agent 授权',
         'decision' => 'Agent 建议',
+        'command' => 'Agent 执行命令',
+        'manual_item' => 'Agent 人工处理项',
         'strategy' => '声明式策略',
     ];
 
@@ -81,6 +83,8 @@ final class AuditActions
         'adjust' => '调整',
         'grant' => '授予',
         'rollback' => '回滚',
+        'complete' => '完成',
+        'fail' => '失败',
     ];
 
     /**

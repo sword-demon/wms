@@ -18,6 +18,7 @@ use App\Models\OutboundWaveTask;
 use App\Models\StockBalance;
 use App\Models\StockReservation;
 use App\Models\User;
+use App\Support\AgentExecutionGrant;
 use App\Support\Quantity;
 use App\Support\WarehouseAccess;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -42,9 +43,13 @@ class OutboundWaveService
      *
      * @return array{rule_version: OutboundWaveRuleVersion, selected: Collection<int, OutboundTask>, excluded: list<array{task: OutboundTask, reason: string}>, strategy_version_id: int|null, strategy_used_default: bool, strategy_fallback_reason: string|null}
      */
-    public function preview(User $actor, int $warehouseId, ?int $ruleVersionId = null): array
-    {
-        $this->assertPermission($actor, 'outbound.wave.view');
+    public function preview(
+        User $actor,
+        int $warehouseId,
+        ?int $ruleVersionId = null,
+        ?AgentExecutionGrant $grant = null,
+    ): array {
+        $this->assertPermission($actor, 'outbound.wave.view', $grant);
         WarehouseAccess::assert($actor, $warehouseId);
         $rule = $this->rules->resolve($ruleVersionId);
         $evaluated = $this->evaluateCandidates($rule, $warehouseId, false);
@@ -62,9 +67,9 @@ class OutboundWaveService
     /**
      * @param  array<string, mixed>  $data
      */
-    public function create(User $actor, array $data): OutboundWave
+    public function create(User $actor, array $data, ?AgentExecutionGrant $grant = null): OutboundWave
     {
-        $this->assertPermission($actor, 'outbound.wave.create');
+        $this->assertPermission($actor, 'outbound.wave.create', $grant);
         $warehouseId = (int) ($data['warehouse_id'] ?? 0);
 
         if ($warehouseId === 0) {
@@ -223,9 +228,9 @@ class OutboundWaveService
         }
     }
 
-    public function release(User $actor, OutboundWave $wave): OutboundWave
+    public function release(User $actor, OutboundWave $wave, ?AgentExecutionGrant $grant = null): OutboundWave
     {
-        $this->assertPermission($actor, 'outbound.wave.release');
+        $this->assertPermission($actor, 'outbound.wave.release', $grant);
         WarehouseAccess::assert($actor, $wave->warehouse_id);
 
         return DB::transaction(function () use ($actor, $wave): OutboundWave {
@@ -741,9 +746,9 @@ class OutboundWaveService
         }
     }
 
-    private function assertPermission(User $actor, string $permission): void
+    private function assertPermission(User $actor, string $permission, ?AgentExecutionGrant $grant = null): void
     {
-        if (! $actor->hasPermission($permission)) {
+        if (! $actor->hasPermission($permission) && ! ($grant !== null && $grant->permits($actor, $permission))) {
             throw new AuthorizationException('没有权限执行该操作');
         }
     }
