@@ -2,14 +2,32 @@
 
 namespace App\Services;
 
+use App\Models\AgentAuthorization;
+use App\Models\AgentCommand;
+use App\Models\AgentDecision;
+use App\Models\AgentManualItem;
 use App\Models\AuditLog;
+use App\Models\CustomStrategyVersion;
 use App\Models\Document;
+use App\Models\InboundTask;
+use App\Models\InboundTaskManualItem;
+use App\Models\InboundTaskRuleVersion;
 use App\Models\Item;
 use App\Models\ItemCategory;
 use App\Models\Location;
+use App\Models\OutboundTask;
+use App\Models\OutboundTaskManualItem;
+use App\Models\OutboundWave;
+use App\Models\OutboundWaveDecision;
+use App\Models\OutboundWaveRuleVersion;
 use App\Models\Partner;
 use App\Models\Role;
+use App\Models\SafetyStock;
 use App\Models\SystemParam;
+use App\Models\TransferPlan;
+use App\Models\TransferPlanAdjustment;
+use App\Models\TransferPlanPolicyVersion;
+use App\Models\TransferRoute;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Models\Zone;
@@ -41,6 +59,24 @@ class AuditLogger
         User::class => 'user',
         Role::class => 'role',
         SystemParam::class => 'param',
+        InboundTask::class => 'inbound_task',
+        InboundTaskRuleVersion::class => 'inbound_task_rule',
+        InboundTaskManualItem::class => 'inbound_task_manual_item',
+        OutboundTask::class => 'outbound_task',
+        OutboundWave::class => 'outbound_wave',
+        OutboundWaveRuleVersion::class => 'outbound_wave_rule',
+        OutboundWaveDecision::class => 'outbound_wave_decision',
+        OutboundTaskManualItem::class => 'outbound_task_manual_item',
+        SafetyStock::class => 'safety_stock',
+        TransferRoute::class => 'transfer_route',
+        TransferPlanPolicyVersion::class => 'transfer_plan_policy',
+        TransferPlan::class => 'transfer_plan',
+        TransferPlanAdjustment::class => 'transfer_plan_adjustment',
+        AgentAuthorization::class => 'agent_authorization',
+        CustomStrategyVersion::class => 'custom_strategy',
+        AgentDecision::class => 'agent_decision',
+        AgentCommand::class => 'agent_command',
+        AgentManualItem::class => 'agent_manual_item',
     ];
 
     /**

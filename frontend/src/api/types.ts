@@ -79,6 +79,14 @@ export interface Location {
     created_at: string | null;
 }
 
+export interface LocationRecommendation {
+    location_id: number;
+    location_code: string;
+    available_quantity: string | null;
+    excluded_reason: string | null;
+    strategy: string;
+}
+
 export interface ItemCategory {
     id: number;
     name: string;
@@ -196,6 +204,16 @@ export interface DocumentLine {
     snapshot_quantity: string | null;
     counted_quantity: string | null;
     remark: string | null;
+    recommendation_decisions?: Array<{
+        id: number;
+        type: 'location' | 'lot';
+        recommended: Record<string, number | string | null>;
+        selected: Record<string, number | string | null>;
+        actor_id: number;
+        override_reason: string | null;
+        created_at: string;
+    }>;
+    reservations?: Array<{ id: number; quantity: string; status: string; expires_at: string }>;
     item?: Item | null;
     lot?: Lot | null;
     location?: Location | null;
@@ -249,6 +267,16 @@ export interface Document {
     source_document?: { id: number; doc_no: string; doc_type: DocumentType } | null;
     generated_documents?: DocumentChild[];
     lines?: DocumentLine[];
+    recommendation_decisions?: Array<{
+        id: number;
+        document_line_id: number | null;
+        type: 'location' | 'lot';
+        recommended: Record<string, number | string | null>;
+        selected: Record<string, number | string | null>;
+        actor_id: number;
+        override_reason: string | null;
+        created_at: string;
+    }>;
 }
 
 export interface StockBalance {
@@ -305,7 +333,17 @@ export interface OutboundSuggestionRow {
     inbound_at: string | null;
 }
 
+export interface StockReservation {
+    id: number;
+    document_line_id: number;
+    quantity: string;
+    status: string;
+    expires_at: string;
+}
+
 export interface OutboundSuggestionResult {
+    strategy: string;
+    explanation: string;
     requested_quantity: string | null;
     shortage: string | null;
     rows: OutboundSuggestionRow[];

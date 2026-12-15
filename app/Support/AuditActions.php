@@ -32,6 +32,18 @@ final class AuditActions
         'role' => '角色',
         'param' => '系统参数',
         'token' => '令牌',
+        'task' => '作业任务',
+        'rule' => '规则',
+        'wave' => '出库波次',
+        'plan' => '跨仓计划',
+        'plan_policy' => '跨仓规划策略',
+        'route' => '跨仓路线',
+        'safety_stock' => '安全库存',
+        'agent_authorization' => 'Agent 授权',
+        'decision' => 'Agent 建议',
+        'command' => 'Agent 执行命令',
+        'manual_item' => 'Agent 人工处理项',
+        'strategy' => '声明式策略',
     ];
 
     /**
@@ -52,6 +64,27 @@ final class AuditActions
         'reset_password' => '重置密码',
         'password' => '修改密码',
         'revoke' => '撤销',
+        'aggregate' => '聚合',
+        'assign' => '分配',
+        'progress' => '登记进度',
+        'cancel' => '取消',
+        'publish' => '发布',
+        'generate' => '生成',
+        'release' => '释放',
+        'override' => '人工覆盖',
+        'claim' => '领取',
+        'pick' => '记录拣货',
+        'short' => '登记短拣',
+        'review' => '复核',
+        'ship' => '发货',
+        'resolve' => '处理',
+        'resume_pick' => '恢复拣货',
+        'confirm' => '确认',
+        'adjust' => '调整',
+        'grant' => '授予',
+        'rollback' => '回滚',
+        'complete' => '完成',
+        'fail' => '失败',
     ];
 
     /**
@@ -61,6 +94,8 @@ final class AuditActions
      */
     private const OVERRIDES = [
         'document.stocktake.count' => '录入实盘数量',
+        'system.agent_authorization.grant' => '授予 Agent 授权',
+        'system.agent_authorization.revoke' => '撤销 Agent 授权',
     ];
 
     /**

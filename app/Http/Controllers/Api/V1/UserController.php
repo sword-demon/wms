@@ -54,6 +54,7 @@ class UserController extends Controller
             'role_id' => ['required', 'integer', Rule::exists('roles', 'id')],
             'warehouse_ids' => ['present', 'array'],
             'warehouse_ids.*' => ['integer', Rule::exists('warehouses', 'id')],
+            'is_agent' => ['sometimes', 'boolean'],
         ]);
 
         $this->assertCanAssignRole($request, (int) $data['role_id']);
@@ -65,6 +66,7 @@ class UserController extends Controller
                 'password' => $data['password'],
                 'role_id' => $data['role_id'],
                 'is_active' => true,
+                'is_agent' => (bool) ($data['is_agent'] ?? false),
                 'email_verified_at' => now(),
             ]);
 
@@ -90,6 +92,7 @@ class UserController extends Controller
             'role_id' => ['required', 'integer', Rule::exists('roles', 'id')],
             'warehouse_ids' => ['present', 'array'],
             'warehouse_ids.*' => ['integer', Rule::exists('warehouses', 'id')],
+            'is_agent' => ['sometimes', 'boolean'],
         ]);
 
         $this->assertCanAssignRole($request, (int) $data['role_id']);
@@ -99,6 +102,7 @@ class UserController extends Controller
                 'name' => $data['name'],
                 'email' => $data['email'],
                 'role_id' => $data['role_id'],
+                'is_agent' => (bool) ($data['is_agent'] ?? $user->is_agent),
             ]);
 
             $user->warehouses()->sync($data['warehouse_ids']);

@@ -26,6 +26,13 @@ class DocumentLineResource extends JsonResource
             'snapshot_quantity' => $this->snapshot_quantity,
             'counted_quantity' => $this->counted_quantity,
             'remark' => $this->remark,
+            'reservations' => $this->whenLoaded('reservations', fn (): array => $this->reservations
+                ->map(fn ($reservation): array => [
+                    'id' => $reservation->id,
+                    'quantity' => $reservation->quantity,
+                    'status' => $reservation->status,
+                    'expires_at' => $reservation->expires_at->toIso8601String(),
+                ])->all()),
             'item' => $this->whenLoaded(
                 'item',
                 fn (): array => ItemResource::make($this->item)->resolve($request),

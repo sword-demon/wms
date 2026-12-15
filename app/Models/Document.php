@@ -93,6 +93,12 @@ class Document extends Model
         return $this->hasMany(DocumentLine::class);
     }
 
+    /** @return HasMany<RecommendationDecision, $this> */
+    public function recommendationDecisions(): HasMany
+    {
+        return $this->hasMany(RecommendationDecision::class)->orderBy('created_at')->orderBy('id');
+    }
+
     /**
      * @return BelongsTo<Warehouse, $this>
      */

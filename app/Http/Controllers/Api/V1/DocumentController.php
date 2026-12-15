@@ -31,9 +31,10 @@ class DocumentController extends Controller
         'voider',
         'sourceDocument',
         'generatedDocuments',
+        'recommendationDecisions',
     ];
 
-    private const LINE_RELATIONS = ['lines.item', 'lines.lot', 'lines.location', 'lines.toLocation'];
+    private const LINE_RELATIONS = ['lines.item', 'lines.lot', 'lines.location', 'lines.toLocation', 'lines.reservations'];
 
     public function index(Request $request): JsonResponse
     {

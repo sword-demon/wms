@@ -5,12 +5,15 @@ namespace App\Services;
 use App\Enums\BusinessType;
 use App\Enums\DocumentStatus;
 use App\Enums\DocumentType;
+use App\Enums\StrategyType;
 use App\Exceptions\BusinessRuleException;
+use App\Models\CustomStrategyVersion;
 use App\Models\Document;
 use App\Models\DocumentLine;
 use App\Models\Item;
 use App\Models\Location;
 use App\Models\Lot;
+use App\Models\RecommendationDecision;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Support\Quantity;
@@ -28,6 +31,10 @@ class DocumentService
     public function __construct(
         private readonly StockService $stock,
         private readonly DocumentNumberService $numbers,
+        private readonly StockReservationService $reservations,
+        private readonly InboundTaskService $inboundTasks,
+        private readonly OutboundTaskService $outboundTasks,
+        private readonly CustomStrategyService $strategies,
     ) {}
 
     /**
@@ -58,8 +65,9 @@ class DocumentService
                 'created_by' => $actor->getKey(),
             ]);
 
-            foreach ($this->prepareLines($type, $warehouse, $targetWarehouse, $data['lines']) as $line) {
-                $document->lines()->create($line);
+            foreach ($this->prepareLines($type, $warehouse, $targetWarehouse, $data['lines']) as $index => $line) {
+                $createdLine = $document->lines()->create($line);
+                $this->recordRecommendationDecision($actor, $document, $createdLine, $data['lines'][$index]['recommendation_decision'] ?? null);
             }
 
             return $document->load('lines');
@@ -82,11 +90,16 @@ class DocumentService
         $type = $document->doc_type;
         $this->assertWarehouseAccess($actor, $type, $data);
 
-        return DB::transaction(function () use ($document, $data, $type): Document {
+        return DB::transaction(function () use ($actor, $document, $data, $type): Document {
             $locked = Document::query()->whereKey($document->getKey())->lockForUpdate()->firstOrFail();
 
             if (! $locked->isEditable()) {
                 throw new BusinessRuleException('只有草稿状态的单据可以修改');
+            }
+
+            if ($type === DocumentType::Outbound) {
+                $this->reservations->resolveForDocument($locked->getKey(), 'released');
+                $this->outboundTasks->cancelForDocument($locked->getKey(), $actor, 'source_document_updated');
             }
 
             $warehouse = $this->resolveWarehouse((int) $data['warehouse_id']);
@@ -104,20 +117,54 @@ class DocumentService
 
             $locked->lines()->delete();
 
-            foreach ($this->prepareLines($type, $warehouse, $targetWarehouse, $data['lines']) as $line) {
-                $locked->lines()->create($line);
+            foreach ($this->prepareLines($type, $warehouse, $targetWarehouse, $data['lines']) as $index => $line) {
+                $createdLine = $locked->lines()->create($line);
+                $this->recordRecommendationDecision($actor, $locked, $createdLine, $data['lines'][$index]['recommendation_decision'] ?? null);
             }
 
             return $locked->load('lines');
         });
     }
 
+    /** @param array<string, mixed>|null $decision */
+    private function recordRecommendationDecision(User $actor, Document $document, DocumentLine $line, ?array $decision): void
+    {
+        if ($decision === null) {
+            return;
+        }
+
+        $strategyVersionId = isset($decision['strategy_version_id'])
+            ? (int) $decision['strategy_version_id']
+            : $this->strategies->latestPublishedId(StrategyType::Recommendation);
+
+        if ($strategyVersionId !== null) {
+            $version = CustomStrategyVersion::query()->find($strategyVersionId);
+
+            if (! $version instanceof CustomStrategyVersion
+                || $version->strategy_type !== StrategyType::Recommendation) {
+                throw new BusinessRuleException('推荐决策引用的策略版本无效');
+            }
+        }
+
+        RecommendationDecision::query()->create([
+            'document_id' => $document->getKey(),
+            'document_line_id' => $line->getKey(),
+            'actor_id' => $actor->getKey(),
+            'recommendation_type' => $decision['type'],
+            'strategy_version_id' => $strategyVersionId,
+            'recommended' => $decision['recommended'],
+            'selected' => $decision['selected'],
+            'override_reason' => $decision['override_reason'] ?? null,
+            'created_at' => now(),
+        ]);
+    }
+
     /**
      * 审核：按单据类型写入或扣减库存，并生成调拨子单据。
      */
-    public function approve(User $actor, Document $document): Document
+    public function approve(User $actor, Document $document, bool $fromPicking = false): Document
     {
-        return DB::transaction(function () use ($actor, $document): Document {
+        return DB::transaction(function () use ($actor, $document, $fromPicking): Document {
             $locked = Document::query()->whereKey($document->getKey())->lockForUpdate()->firstOrFail();
 
             if ($locked->status !== DocumentStatus::Draft) {
@@ -131,6 +178,20 @@ class DocumentService
             }
 
             $this->assertLinesBelongToWarehouse($locked, $lines);
+
+            if ($locked->doc_type === DocumentType::Outbound
+                && ! $fromPicking
+                && $this->outboundTasks->hasOpenTasksForDocument($locked->getKey())) {
+                throw new BusinessRuleException('该出库单已生成出库任务，请通过拣货复核与发货流程审核');
+            }
+
+            if ($locked->doc_type === DocumentType::Outbound) {
+                $this->reservations->resolveForDocument($locked->getKey(), 'consumed');
+
+                if (! $fromPicking) {
+                    $this->outboundTasks->cancelForDocument($locked->getKey(), $actor, 'source_document_approved');
+                }
+            }
 
             match ($locked->doc_type) {
                 DocumentType::Inbound => $this->applyInbound($locked, $lines, $actor),
@@ -182,11 +243,24 @@ class DocumentService
                 $this->reverseStock($locked, $actor);
             }
 
+            if ($locked->doc_type === DocumentType::Outbound) {
+                $this->reservations->resolveForDocument($locked->getKey(), 'released');
+                $this->outboundTasks->cancelForDocument($locked->getKey(), $actor, 'source_document_voided');
+            }
+
             $locked->update([
                 'status' => DocumentStatus::Voided,
                 'voided_by' => $actor->getKey(),
                 'voided_at' => now(),
             ]);
+
+            if ($locked->doc_type === DocumentType::Inbound) {
+                $this->inboundTasks->cancelForSourceDocument(
+                    $locked->getKey(),
+                    $actor,
+                    'source_document_voided',
+                );
+            }
 
             return $locked->refresh();
         });
