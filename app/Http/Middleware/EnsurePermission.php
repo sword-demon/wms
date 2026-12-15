@@ -24,7 +24,12 @@ class EnsurePermission
         }
 
         foreach ($codes as $code) {
-            if ($user->hasPermission($code)) {
+            if (($user->is_agent && in_array($code, [
+                'agent.execution.run',
+                'agent.command.view',
+                'stock.transfer.plan.confirm',
+            ], true))
+                || $user->hasPermission($code)) {
                 return $next($request);
             }
         }

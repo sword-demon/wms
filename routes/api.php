@@ -111,7 +111,8 @@ Route::prefix('v1')->group(function (): void {
         Route::get('stock/ledger', [StockLedgerController::class, 'index'])->middleware('permission:stock.ledger.view');
         Route::get('stock/outbound-suggestions', [OutboundSuggestionController::class, 'index'])->middleware('permission:outbound.order.view');
         Route::get('stock/reservations', [StockReservationController::class, 'index'])->middleware('permission:stock.balance.view');
-        Route::post('stock/reservations', [StockReservationController::class, 'store']);
+        Route::post('stock/reservations', [StockReservationController::class, 'store'])
+            ->middleware('permission:outbound.order.update');
         Route::get('stock/in-transit', [InTransitController::class, 'index'])->middleware('permission:stock.transfer.view');
         Route::post('stock/opening-import', [OpeningImportController::class, 'store'])->middleware('permission:stock.opening.import');
 
@@ -149,6 +150,7 @@ Route::prefix('v1')->group(function (): void {
             ->middleware('permission:stock.transfer.plan.adjust')
             ->whereNumber('plan');
         Route::post('transfer-plans/{plan}/confirm', [TransferPlanController::class, 'confirm'])
+            ->middleware('permission:stock.transfer.plan.confirm')
             ->whereNumber('plan');
 
         // 入库作业任务：聚合/拆分、分配、进度与取消
@@ -271,9 +273,11 @@ Route::prefix('v1')->group(function (): void {
 
         // Agent 授权执行与人工接管
         Route::post('agent-commands', [AgentCommandController::class, 'store'])
-            ->middleware('throttle:agent-commands');
-        Route::get('agent-commands', [AgentCommandController::class, 'index']);
+            ->middleware(['permission:agent.execution.run', 'throttle:agent-commands']);
+        Route::get('agent-commands', [AgentCommandController::class, 'index'])
+            ->middleware('permission:agent.command.view');
         Route::get('agent-commands/{command}', [AgentCommandController::class, 'show'])
+            ->middleware('permission:agent.command.view')
             ->whereNumber('command');
         Route::get('agent-manual-items', [AgentManualItemController::class, 'index'])
             ->middleware('permission:agent.manual.view');
